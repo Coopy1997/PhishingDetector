@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import asyncio
+import time
+from collections import defaultdict, deque
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.domain_intelligence import analyze_domain
 from app.explain import build_reasons
 from app.feature_extractor import FEATURE_NAMES, extract_url_features
 from app.model_loader import confidence_label, model, prediction_label
@@ -26,6 +29,12 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+RATE_LIMIT = 30
+RATE_WINDOW_SECONDS = 60
+_requests_by_client: dict[str, deque[float]] = defaultdict(deque)
+_analysis_cache: dict[str, tuple[float, AnalyzeResponse]] = {}
+_CACHE_SECONDS = 120
+
 @app.get("/")
 def root() -> dict[str, str]:
     return {"status": "ok", "message": "Full service phishing detection backend is running."}
@@ -37,24 +46,44 @@ def health() -> HealthResponse:
 
 
 @app.post("/api/analyze", response_model=AnalyzeResponse)
-async def analyze(request: AnalyzeRequest) -> AnalyzeResponse:
+async def analyze(request: AnalyzeRequest, http_request: Request) -> AnalyzeResponse:
+    client_key = http_request.client.host if http_request.client else "local"
+    _check_rate_limit(client_key)
+    return await analyze_link(request)
+
+
+async def analyze_link(request: AnalyzeRequest) -> AnalyzeResponse:
+    cache_key = request.url.strip().lower()
+    cached = _analysis_cache.get(cache_key)
+    if cached and time.time() - cached[0] < _CACHE_SECONDS:
+        response = cached[1].model_copy(deep=True)
+        response.inspection["cache_hit"] = True
+        return response
+
     features = extract_url_features(request.url)
     probability, source = model.predict_probability(request.url, features)
-    inspection = await asyncio.to_thread(inspect_url, request.url)
-    combined_probability = max(0.01, min(0.99, probability + inspection.risk_adjustment))
+    inspection, domain = await asyncio.gather(
+        asyncio.to_thread(inspect_url, request.url),
+        asyncio.to_thread(analyze_domain, request.url),
+    )
+    combined_probability = max(0.01, min(0.99, probability + inspection.risk_adjustment + domain.risk_adjustment))
     risk_score = int(round(combined_probability * 100))
     trust_score = 100 - risk_score
     reasons = build_reasons(features)
     reasons.extend(inspection.warnings[:5])
+    reasons.extend(domain.warnings[:4])
     if not inspection.warnings and inspection.positives:
         reasons.extend(inspection.positives[:3])
     inspection_details = inspection.to_dict()
+    domain_details = domain.to_dict()
     static_factors = _static_risk_factors(features)
     inspection_details["static_risk_factors"] = static_factors
-    inspection_details["risk_factors"] = [*static_factors, *inspection.risk_factors]
+    inspection_details["domain_intelligence"] = domain_details
+    inspection_details["risk_factors"] = [*static_factors, *inspection.risk_factors, *domain.risk_factors]
     inspection_details["url_brand_impersonation"] = bool(features.get("brand_impersonation_domain"))
+    inspection_details["cache_hit"] = False
 
-    return AnalyzeResponse(
+    response = AnalyzeResponse(
         url=request.url,
         final_url=inspection.final_url,
         prediction=prediction_label(risk_score),
@@ -65,11 +94,13 @@ async def analyze(request: AnalyzeRequest) -> AnalyzeResponse:
         features=features,
         inspection=inspection_details,
         reasons=reasons[:9],
-        warnings=inspection.warnings,
-        positives=inspection.positives,
+        warnings=[*inspection.warnings, *domain.warnings],
+        positives=[*inspection.positives, *domain.positives],
         model_source=source,
         summary=_summary(trust_score, inspection.checked, inspection.reachable),
     )
+    _analysis_cache[cache_key] = (time.time(), response.model_copy(deep=True))
+    return response
 
 
 @app.get("/api/model-info")
@@ -118,3 +149,15 @@ def _static_risk_factors(features: dict[str, float]) -> list[str]:
     if features.get("entropy_score", 0) > 4.7:
         factors.append("high_url_entropy")
     return factors
+
+
+def _check_rate_limit(client_key: str) -> None:
+    from fastapi import HTTPException
+
+    now = time.time()
+    bucket = _requests_by_client[client_key]
+    while bucket and now - bucket[0] > RATE_WINDOW_SECONDS:
+        bucket.popleft()
+    if len(bucket) >= RATE_LIMIT:
+        raise HTTPException(status_code=429, detail="Rate limit exceeded. Try again in a minute.")
+    bucket.append(now)

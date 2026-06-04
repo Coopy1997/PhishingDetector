@@ -6,17 +6,17 @@ LinkScope provides explainable phishing risk analysis for public URLs. It is des
 
 ## URL Risk Model
 
-The service extracts URL features such as length, HTTPS usage, suspicious keywords, IP address usage, query parameters, special characters, entropy, suspicious TLDs, brand terms, and encoded redirect targets.
+The service extracts URL features such as length, HTTPS usage, suspicious keywords, IP address usage, query parameters, special characters, entropy, suspicious TLDs, brand terms, encoded redirect targets, and typo-squatting style brand similarity.
 
 ## Live Inspection
 
-URL feature extractor -> safe bounded website inspection -> trained classifier or fallback heuristic -> phishing probability -> trust score.
+URL feature extractor -> DNS/RDAP domain intelligence -> safe bounded website inspection -> trained classifier or fallback heuristic -> phishing probability -> trust score.
 
 The backend loads `backend/models/phishing_url_model.joblib` when available. If the model file is missing, it runs in a clearly labelled fallback heuristic mode.
 
 ## Inputs
 
-The scanner uses the pasted URL, extracted URL features, and safe HTTP/HTTPS page inspection. It follows redirects manually, blocks private/local network targets, reads only a capped response size, and does not exploit systems, bypass protections, submit forms, or log into websites.
+The scanner uses the pasted URL, extracted URL features, DNS records, RDAP domain age when available, and safe HTTP/HTTPS page inspection. It follows redirects manually, blocks private/local network targets, reads only a capped response size, and does not exploit systems, bypass protections, submit forms, or log into websites.
 
 ## Limitations
 

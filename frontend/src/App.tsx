@@ -17,7 +17,7 @@ import {
   ShieldX,
 } from 'lucide-react'
 import { analyzeUrl } from './services/api'
-import type { AnalyzeResponse } from './types'
+import type { AnalyzeResponse, DomainIntelligence } from './types'
 
 const examples = [
   'https://www.google.com',
@@ -33,6 +33,8 @@ const checks = [
   'Login forms',
   'External form actions',
   'Brand impersonation',
+  'Domain age',
+  'DMARC / SPF',
   'Suspicious keywords',
   'Page structure',
 ]
@@ -60,6 +62,18 @@ function valueOf(result: AnalyzeResponse, key: string) {
 function stringList(result: AnalyzeResponse, key: string) {
   const value = result.inspection[key]
   return Array.isArray(value) ? value.map(String) : []
+}
+
+function domainInfo(result: AnalyzeResponse): DomainIntelligence {
+  const value = result.inspection.domain_intelligence
+  return value && typeof value === 'object' ? value as DomainIntelligence : {}
+}
+
+function yesNo(value: unknown) {
+  if (value === true) return 'Yes'
+  if (value === false) return 'No'
+  if (value === null || value === undefined || value === '') return 'Not found'
+  return String(value)
 }
 
 export default function App() {
@@ -205,6 +219,11 @@ export default function App() {
 
           {result && (
             <div className="space-y-6">
+              {result.inspection.cache_hit === true && (
+                <div className="rounded-lg border border-cyan-200 bg-cyan-50 p-3 text-sm font-medium text-cyan-800">
+                  Served from the recent scan cache.
+                </div>
+              )}
               <div className={`rounded-xl border p-5 ${toneClasses(currentVerdict.tone)}`}>
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div>
@@ -265,11 +284,32 @@ export default function App() {
                   <Detail label="Missing headers" value={Array.isArray(result.inspection.missing_security_headers) ? result.inspection.missing_security_headers.join(', ') || 'None' : 'Not found'} />
                 </dl>
               </section>
+
+              <DomainPanel info={domainInfo(result)} />
             </div>
           )}
         </div>
       </section>
     </main>
+  )
+}
+
+function DomainPanel({ info }: { info: DomainIntelligence }) {
+  return (
+    <section className="rounded-xl border border-slate-200 bg-white p-4">
+      <h2 className="font-semibold">Domain intelligence</h2>
+      <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+        <Detail label="Registered domain" value={info.registrable_domain || 'Not found'} />
+        <Detail label="DNS resolves" value={yesNo(info.dns_resolves)} />
+        <Detail label="Domain age" value={typeof info.domain_age_days === 'number' ? `${info.domain_age_days} days` : 'Not verified'} />
+        <Detail label="RDAP lookup" value={yesNo(info.rdap_available)} />
+        <Detail label="MX records" value={info.mx_records?.length ? String(info.mx_records.length) : 'None'} />
+        <Detail label="NS records" value={info.ns_records?.length ? String(info.ns_records.length) : 'None'} />
+        <Detail label="SPF" value={yesNo(info.has_spf)} />
+        <Detail label="DMARC" value={yesNo(info.has_dmarc)} />
+        <Detail label="Brand similarity" value={info.suspicious_brand_similarity?.length ? info.suspicious_brand_similarity.join(', ') : 'None'} />
+      </dl>
+    </section>
   )
 }
 

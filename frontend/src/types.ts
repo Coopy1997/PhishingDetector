@@ -17,6 +17,19 @@ export interface AnalyzeResponse {
   summary: string
 }
 
+export interface DomainIntelligence {
+  domain?: string
+  registrable_domain?: string
+  dns_resolves?: boolean
+  mx_records?: string[]
+  ns_records?: string[]
+  has_spf?: boolean
+  has_dmarc?: boolean
+  rdap_available?: boolean
+  domain_age_days?: number | null
+  suspicious_brand_similarity?: string[]
+}
+
 export interface HealthResponse {
   status: string
   model_loaded: boolean
