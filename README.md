@@ -1,35 +1,40 @@
-# Phishing Detection AI Web App
+# LinkScope Phishing Checker
 
 ![Screenshot placeholder](docs/screenshots/screenshot-placeholder.svg)
 
-A professional portfolio-ready web application based on Cooper Timmins' bachelor thesis, **Developing a Python-Based Deep Learning Model for Phishing Detection**.
+A professional one-page phishing detection website based on Cooper Timmins' bachelor thesis, **Developing a Python-Based Deep Learning Model for Phishing Detection**.
 
-The app lets a user paste a URL, click Analyze, and receive a phishing risk prediction with a score, confidence level, probability, URL feature breakdown, and readable explanation. The deployed analyzer is intentionally URL-only: it does not visit websites, scrape pages, call external APIs, or perform security scanning.
+The app lets a user paste a URL, run a scan, and receive a trust score, risk score, verdict, technical evidence, and readable explanation. The checker combines URL intelligence with safe live website inspection.
 
 ## Features
 
 - React, Vite, TypeScript, Tailwind CSS frontend
 - FastAPI backend with Pydantic schemas
-- URL feature extraction from the submitted text
+- URL feature extraction from the submitted link
+- Live HTTP/HTTPS reachability checks
+- Redirect, final URL, status code, and content-type inspection
+- TLS certificate validation and expiry signal
+- HTML form, password field, external form action, script, and link inspection
+- Common security header checks
 - ML model loader using Joblib when a trained model exists
 - Clearly labelled fallback heuristic when no model file is available
-- Analyzer, dashboard, model, and thesis pages
-- Thesis result dashboard with comparison cards, table, chart, and image placeholders
-- Responsive dark cybersecurity-style interface
+- One-page professional trust report interface
+- Responsive polished product-style design
 
 ## Tech Stack
 
 - Frontend: React, Vite, TypeScript, Tailwind CSS, Recharts, Lucide icons
 - Backend: Python, FastAPI, Scikit-learn, Pandas, NumPy, Joblib, Pydantic, Uvicorn
-- Machine learning: URL-only feature extractor with Logistic Regression and Random Forest training script
+- Machine learning: URL feature extractor with Logistic Regression and Random Forest training script
 
 ## How It Works
 
-1. The frontend sends the pasted URL text to `POST /api/analyze`.
-2. The backend extracts URL-only numerical features such as URL length, HTTPS usage, suspicious keywords, IP address usage, query parameters, special characters, and entropy.
-3. If `backend/models/phishing_url_model.joblib` exists, the backend uses that model's phishing probability.
-4. If the model file is missing, the backend uses a clearly labelled fallback heuristic so the demo still runs honestly.
-5. The probability is converted to a 0-100 risk score and explanation.
+1. The frontend sends the pasted link to `POST /api/analyze`.
+2. The backend extracts URL features such as length, HTTPS usage, keywords, IP address usage, query parameters, special characters, and entropy.
+3. The backend safely fetches public HTTP/HTTPS targets with timeouts and redirect limits, while blocking private and local network addresses.
+4. The scanner inspects TLS, redirects, headers, forms, password inputs, external form actions, scripts, links, and page metadata.
+5. If `backend/models/phishing_url_model.joblib` exists, the backend uses that model's phishing probability. Otherwise it uses a labelled fallback heuristic.
+6. Signals are combined into a 0-100 trust score, risk score, verdict, and explanation.
 
 ## Run Backend
 
@@ -84,22 +89,27 @@ Example response shape:
 {
   "url": "http://login-verify-account-security.example.com/update?session=12345",
   "prediction": "Likely Phishing",
+  "trust_score": 28,
   "risk_score": 72,
   "confidence": "Medium",
   "probability": 0.72,
   "features": {},
+  "inspection": {},
   "reasons": ["The URL does not use HTTPS."],
+  "warnings": ["The page contains password input fields."],
+  "positives": [],
   "model_source": "fallback heuristic",
-  "disclaimer": "This tool analyzes URL features only and does not visit the website."
+  "summary": "This link shows multiple phishing-risk signals."
 }
 ```
 
 ## Limitations
 
 - This is not a replacement for professional security tools.
-- The deployed app analyzes URL text only.
-- It does not inspect HTML, screenshots, DNS, reputation feeds, or live website behavior.
-- The URL-only model should be evaluated on newer datasets before real-world use.
+- The scanner blocks private and local network targets to prevent internal network abuse.
+- It does not exploit systems, bypass protections, submit forms, or log into websites.
+- It does not use paid reputation feeds unless you add one later.
+- The model should be evaluated on newer datasets before operational use.
 
 ## Future Improvements
 
@@ -117,4 +127,4 @@ Supervisor: Janusz Korniak, PhD
 
 ## Portfolio Description
 
-Built a full-stack phishing detection web application based on a bachelor thesis, using a Python FastAPI backend, URL-based ML feature extraction, and a React TypeScript dashboard for explainable phishing risk analysis.
+Built a full-stack phishing detection website based on a bachelor thesis, using a Python FastAPI backend, URL feature extraction, safe live website inspection, and a React TypeScript one-page interface for explainable trust scoring.

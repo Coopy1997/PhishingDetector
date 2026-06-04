@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from typing import Dict, List
+from typing import Dict, List, Optional
 
-from pydantic import BaseModel, Field, HttpUrl
+from pydantic import BaseModel, Field
 
 
 class AnalyzeRequest(BaseModel):
@@ -11,18 +11,22 @@ class AnalyzeRequest(BaseModel):
 
 class AnalyzeResponse(BaseModel):
     url: str
+    final_url: Optional[str] = None
     prediction: str
+    trust_score: int
     risk_score: int
     confidence: str
     probability: float
     features: Dict[str, float]
+    inspection: Dict[str, object]
     reasons: List[str]
+    warnings: List[str]
+    positives: List[str]
     model_source: str
-    disclaimer: str
+    summary: str
 
 
 class HealthResponse(BaseModel):
     status: str
     model_loaded: bool
     model_source: str
-

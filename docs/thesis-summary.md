@@ -13,5 +13,4 @@ Reported thesis results:
 | Logistic Regression | 99.987% | 6 | 0 |
 | Deep Learning | 99.996% | 2 | 0 |
 
-The deployed web app uses a separate URL-only pipeline so it can analyze pasted URL text safely without visiting submitted websites.
-
+The deployed web app uses a separate production-style pipeline that combines URL features with safe live website inspection.
