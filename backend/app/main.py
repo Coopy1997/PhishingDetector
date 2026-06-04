@@ -5,9 +5,12 @@ import time
 import uuid
 from collections import defaultdict, deque
 from datetime import datetime, timezone
+from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.domain_intelligence import analyze_domain
 from app.explain import build_reasons
@@ -38,9 +41,16 @@ RATE_WINDOW_SECONDS = 60
 _requests_by_client: dict[str, deque[float]] = defaultdict(deque)
 _analysis_cache: dict[str, tuple[float, AnalyzeResponse]] = {}
 _CACHE_SECONDS = 120
+_FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+_FRONTEND_INDEX = _FRONTEND_DIST / "index.html"
 
-@app.get("/")
-def root() -> dict[str, str]:
+if (_FRONTEND_DIST / "assets").exists():
+    app.mount("/assets", StaticFiles(directory=_FRONTEND_DIST / "assets"), name="frontend-assets")
+
+@app.get("/", response_model=None)
+def root():
+    if _FRONTEND_INDEX.exists():
+        return FileResponse(_FRONTEND_INDEX)
     return {"status": "ok", "message": "Full service phishing detection backend is running."}
 
 
@@ -128,6 +138,21 @@ def model_info() -> dict[str, object]:
     }
 
 
+@app.get("/{full_path:path}", include_in_schema=False)
+def frontend_fallback(full_path: str) -> FileResponse:
+    if full_path.startswith("api/"):
+        raise HTTPException(status_code=404, detail="Not found")
+
+    requested_file = _FRONTEND_DIST / full_path
+    if requested_file.is_file():
+        return FileResponse(requested_file)
+
+    if _FRONTEND_INDEX.exists():
+        return FileResponse(_FRONTEND_INDEX)
+
+    raise HTTPException(status_code=404, detail="Frontend build not found")
+
+
 def _summary(trust_score: int, checked: bool, reachable: bool) -> str:
     if trust_score >= 75:
         return "This link currently shows strong trust signals."
@@ -164,8 +189,6 @@ def _static_risk_factors(features: dict[str, float]) -> list[str]:
 
 
 def _check_rate_limit(client_key: str) -> None:
-    from fastapi import HTTPException
-
     now = time.time()
     bucket = _requests_by_client[client_key]
     while bucket and now - bucket[0] > RATE_WINDOW_SECONDS:
