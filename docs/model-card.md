@@ -1,14 +1,14 @@
-# Model Card
+# LinkScope Model Card
 
 ## Intended Use
 
-This project demonstrates phishing risk analysis for a bachelor thesis defence, GitHub portfolio, resume, and LinkedIn profile. It is educational and demonstrative, not a replacement for professional security systems.
+LinkScope provides explainable phishing risk analysis for public URLs. It is designed as a professional trust-scoring service for screening links before users decide whether to open or trust them.
 
-## Thesis Model
+## URL Risk Model
 
-Input 50 features -> Dense 32 ReLU -> Dropout 0.2 -> Dense 16 ReLU -> Dropout 0.2 -> Sigmoid output.
+The service extracts URL features such as length, HTTPS usage, suspicious keywords, IP address usage, query parameters, special characters, and entropy.
 
-## Web App Model
+## Live Inspection
 
 URL feature extractor -> safe live website inspection -> trained classifier or fallback heuristic -> phishing probability -> trust score.
 
@@ -22,5 +22,5 @@ The scanner uses the pasted URL, extracted URL features, and safe HTTP/HTTPS pag
 
 - The scanner blocks private and local network targets.
 - It can miss threats that require paid reputation feeds, dynamic browser rendering, screenshots, or authenticated analysis.
-- The model should be evaluated on newer datasets before operational use.
-- Risk explanations are based on extracted URL patterns and should be interpreted as signals, not proof.
+- The model should be evaluated on current phishing datasets before operational deployment.
+- Risk explanations are based on extracted URL patterns and inspection signals, not proof.

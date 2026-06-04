@@ -1,6 +1,6 @@
-# Frontend
+# LinkScope Frontend
 
-React, Vite, TypeScript, Tailwind CSS, and Recharts interface for the phishing detection thesis demo.
+React, Vite, TypeScript, and Tailwind CSS interface for the LinkScope phishing trust checker.
 
 ```powershell
 cd frontend

@@ -1,13 +1,14 @@
-# LinkScope Phishing Checker
+# LinkScope
 
 ![Screenshot placeholder](docs/screenshots/screenshot-placeholder.svg)
 
-A professional one-page phishing detection website based on Cooper Timmins' bachelor thesis, **Developing a Python-Based Deep Learning Model for Phishing Detection**.
+LinkScope is a professional phishing detection and link trust platform for checking suspicious URLs before users open them.
 
 The app lets a user paste a URL, run a scan, and receive a trust score, risk score, verdict, technical evidence, and readable explanation. The checker combines URL intelligence with safe live website inspection.
 
-## Features
+## Product Features
 
+- Clean one-page web experience
 - React, Vite, TypeScript, Tailwind CSS frontend
 - FastAPI backend with Pydantic schemas
 - URL feature extraction from the submitted link
@@ -18,12 +19,12 @@ The app lets a user paste a URL, run a scan, and receive a trust score, risk sco
 - Common security header checks
 - ML model loader using Joblib when a trained model exists
 - Clearly labelled fallback heuristic when no model file is available
-- One-page professional trust report interface
+- Executive-style trust report interface
 - Responsive polished product-style design
 
 ## Tech Stack
 
-- Frontend: React, Vite, TypeScript, Tailwind CSS, Recharts, Lucide icons
+- Frontend: React, Vite, TypeScript, Tailwind CSS, Lucide icons
 - Backend: Python, FastAPI, Scikit-learn, Pandas, NumPy, Joblib, Pydantic, Uvicorn
 - Machine learning: URL feature extractor with Logistic Regression and Random Forest training script
 
@@ -105,26 +106,25 @@ Example response shape:
 
 ## Limitations
 
-- This is not a replacement for professional security tools.
+- LinkScope is a decision-support tool, not a guarantee that a site is safe or malicious.
 - The scanner blocks private and local network targets to prevent internal network abuse.
 - It does not exploit systems, bypass protections, submit forms, or log into websites.
-- It does not use paid reputation feeds unless you add one later.
-- The model should be evaluated on newer datasets before operational use.
+- It does not use paid reputation feeds unless one is added later.
+- The model should be evaluated on current phishing datasets before operational deployment.
 
 ## Future Improvements
 
-- Raw HTML analysis
+- Reputation feed integrations
 - Screenshot analysis
 - Email content analysis
 - Browser extension
-- Real-time security dashboard
-- Continuous evaluation on newer phishing datasets
+- Team dashboard and reporting
+- Continuous model evaluation
 
-## Author
+## Positioning
 
-Cooper Timmins  
-Supervisor: Janusz Korniak, PhD
+LinkScope provides explainable link risk analysis for teams, employees, and individuals who need a fast second opinion before trusting a URL.
 
-## Portfolio Description
+## Project Summary
 
-Built a full-stack phishing detection website based on a bachelor thesis, using a Python FastAPI backend, URL feature extraction, safe live website inspection, and a React TypeScript one-page interface for explainable trust scoring.
+Full-stack phishing detection website using a Python FastAPI backend, URL feature extraction, safe live website inspection, and a React TypeScript one-page interface for explainable trust scoring.
