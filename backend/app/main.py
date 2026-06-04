@@ -27,6 +27,7 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_origin_regex=r"https://.*\.vercel\.app",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -46,6 +47,11 @@ def root() -> dict[str, str]:
 @app.get("/health", response_model=HealthResponse)
 def health() -> HealthResponse:
     return HealthResponse(status="ok", model_loaded=model.model_loaded, model_source=model.model_source)
+
+
+@app.get("/api/health", response_model=HealthResponse)
+def api_health() -> HealthResponse:
+    return health()
 
 
 @app.post("/api/analyze", response_model=AnalyzeResponse)

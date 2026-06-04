@@ -4,10 +4,7 @@ import json
 from pathlib import Path
 from typing import Dict, Tuple
 
-import joblib
-import numpy as np
-
-from app.feature_extractor import FEATURE_NAMES, feature_vector
+from app.feature_extractor import FEATURE_NAMES
 
 
 BASE_DIR = Path(__file__).resolve().parents[1]
@@ -43,6 +40,8 @@ class URLModel:
 
     def _load(self) -> None:
         if MODEL_PATH.exists():
+            import joblib
+
             self.model = joblib.load(MODEL_PATH)
             if FEATURE_NAMES_PATH.exists():
                 self.feature_names = json.loads(FEATURE_NAMES_PATH.read_text(encoding="utf-8"))
@@ -51,6 +50,8 @@ class URLModel:
 
     def predict_probability(self, url: str, features: Dict[str, float]) -> Tuple[float, str]:
         if self.model_loaded and self.model is not None:
+            import numpy as np
+
             values = np.array([[float(features[name]) for name in self.feature_names]])
             if hasattr(self.model, "predict_proba"):
                 probability = float(self.model.predict_proba(values)[0][1])

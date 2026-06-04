@@ -1,0 +1,4 @@
+fastapi==0.125.0
+pydantic==2.12.5
+beautifulsoup4==4.14.3
+dnspython==2.8.0

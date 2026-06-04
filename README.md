@@ -70,6 +70,25 @@ cd frontend
 npm run build
 ```
 
+## Deploy to Vercel
+
+The repository is configured for Vercel as a single hosted web app:
+
+- `frontend/` builds the React app.
+- `api/index.py` exposes the FastAPI backend as a Vercel Python function.
+- `vercel.json` routes `/api/*` to the backend and all other paths to the frontend.
+- The frontend calls `/api/analyze` on the same origin, so no production API environment variable is required.
+
+Recommended Vercel project settings:
+
+- Project name: `linkscope-phishing-checker`
+- Root directory: repository root
+- Build command: `cd frontend && npm run build`
+- Install command: `cd frontend && npm install`
+- Output directory: `frontend/dist`
+
+For CLI deployment from this local Windows folder, use a lowercase Vercel project name such as `linkscope-phishing-checker`. The local folder name is not used by GitHub-based Vercel imports when the project name is set in the Vercel dashboard.
+
 ## Train Model
 
 Place a CSV dataset somewhere on your machine with one URL column named `url` or `URL` and one label column named `label`, `Label`, or `status`.
