@@ -250,6 +250,8 @@ export default function App() {
                 <Metric icon={<ExternalLink size={18} />} label="Redirects" value={valueOf(result, 'redirect_count')} />
               </div>
 
+              <ScorePanel result={result} />
+
               <section>
                 <h2 className="text-lg font-semibold">Why this score?</h2>
                 <div className="mt-3 space-y-2">
@@ -291,6 +293,42 @@ export default function App() {
         </div>
       </section>
     </main>
+  )
+}
+
+function ScorePanel({ result }: { result: AnalyzeResponse }) {
+  const categories = Object.entries(result.score_breakdown.category_scores ?? {})
+  const evidence = result.score_breakdown.evidence ?? []
+  return (
+    <section className="rounded-xl border border-slate-200 bg-white p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="font-semibold">Score breakdown</h2>
+        <div className="text-sm text-slate-500">Scan {result.scan_id.slice(0, 8)} • {new Date(result.scanned_at).toLocaleString()}</div>
+      </div>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {categories.map(([category, value]) => (
+          <div key={category} className="rounded-lg bg-slate-50 p-3">
+            <div className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">{category}</div>
+            <div className="mt-1 text-2xl font-semibold text-slate-950">{value.toFixed(1)}</div>
+          </div>
+        ))}
+        <div className="rounded-lg bg-emerald-50 p-3">
+          <div className="text-xs font-semibold uppercase tracking-[0.14em] text-emerald-700">Positive offsets</div>
+          <div className="mt-1 text-2xl font-semibold text-emerald-800">-{result.score_breakdown.positive_offsets.toFixed(1)}</div>
+        </div>
+      </div>
+      <div className="mt-4 space-y-2">
+        {evidence.slice(0, 8).map((item) => (
+          <div key={`${item.category}-${item.label}`} className="flex items-start justify-between gap-3 rounded-lg border border-slate-200 p-3 text-sm">
+            <div>
+              <span className="mr-2 rounded bg-slate-100 px-2 py-1 text-xs font-semibold uppercase text-slate-600">{item.category}</span>
+              <span className="text-slate-800">{item.label}</span>
+            </div>
+            <span className="shrink-0 font-semibold text-slate-950">+{item.points.toFixed(1)}</span>
+          </div>
+        ))}
+      </div>
+    </section>
   )
 }
 

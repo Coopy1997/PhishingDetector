@@ -10,9 +10,13 @@ The service extracts URL features such as length, HTTPS usage, suspicious keywor
 
 ## Live Inspection
 
-URL feature extractor -> DNS/RDAP domain intelligence -> safe bounded website inspection -> trained classifier or fallback heuristic -> phishing probability -> trust score.
+URL feature extractor -> DNS/RDAP domain intelligence -> safe bounded website inspection -> trained classifier or fallback heuristic -> weighted scoring engine -> trust score.
 
 The backend loads `backend/models/phishing_url_model.joblib` when available. If the model file is missing, it runs in a clearly labelled fallback heuristic mode.
+
+## Scoring
+
+The scoring engine groups evidence into URL, domain, network, transport, page, and model categories. It applies heavier penalties to high-confidence phishing patterns such as brand lookalike domains, external credential forms, invalid TLS, private-network targets, encoded redirect URLs, and brand mismatch on page content.
 
 ## Inputs
 

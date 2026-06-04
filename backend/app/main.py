@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import asyncio
 import time
+import uuid
 from collections import defaultdict, deque
+from datetime import datetime, timezone
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -10,8 +12,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.domain_intelligence import analyze_domain
 from app.explain import build_reasons
 from app.feature_extractor import FEATURE_NAMES, extract_url_features
-from app.model_loader import confidence_label, model, prediction_label
+from app.model_loader import model, prediction_label
 from app.page_inspector import inspect_url
+from app.scoring_engine import calculate_score
 from app.schemas import AnalyzeRequest, AnalyzeResponse, HealthResponse
 
 
@@ -66,9 +69,9 @@ async def analyze_link(request: AnalyzeRequest) -> AnalyzeResponse:
         asyncio.to_thread(inspect_url, request.url),
         asyncio.to_thread(analyze_domain, request.url),
     )
-    combined_probability = max(0.01, min(0.99, probability + inspection.risk_adjustment + domain.risk_adjustment))
-    risk_score = int(round(combined_probability * 100))
-    trust_score = 100 - risk_score
+    score = calculate_score(features, inspection, domain, probability, source)
+    risk_score = int(score["risk_score"])
+    trust_score = int(score["trust_score"])
     reasons = build_reasons(features)
     reasons.extend(inspection.warnings[:5])
     reasons.extend(domain.warnings[:4])
@@ -84,18 +87,21 @@ async def analyze_link(request: AnalyzeRequest) -> AnalyzeResponse:
     inspection_details["cache_hit"] = False
 
     response = AnalyzeResponse(
+        scan_id=str(uuid.uuid4()),
+        scanned_at=datetime.now(timezone.utc).isoformat(),
         url=request.url,
         final_url=inspection.final_url,
         prediction=prediction_label(risk_score),
         trust_score=trust_score,
         risk_score=risk_score,
-        confidence=confidence_label(combined_probability),
-        probability=round(combined_probability, 4),
+        confidence=str(score["confidence"]),
+        probability=float(score["probability"]),
         features=features,
         inspection=inspection_details,
         reasons=reasons[:9],
         warnings=[*inspection.warnings, *domain.warnings],
         positives=[*inspection.positives, *domain.positives],
+        score_breakdown=score,
         model_source=source,
         summary=_summary(trust_score, inspection.checked, inspection.reachable),
     )

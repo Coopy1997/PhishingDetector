@@ -10,6 +10,8 @@ class AnalyzeRequest(BaseModel):
 
 
 class AnalyzeResponse(BaseModel):
+    scan_id: str
+    scanned_at: str
     url: str
     final_url: Optional[str] = None
     prediction: str
@@ -22,6 +24,7 @@ class AnalyzeResponse(BaseModel):
     reasons: List[str]
     warnings: List[str]
     positives: List[str]
+    score_breakdown: Dict[str, object]
     model_source: str
     summary: str
 

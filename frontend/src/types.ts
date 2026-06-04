@@ -1,6 +1,8 @@
 export type Prediction = 'Likely Legitimate' | 'Suspicious' | 'Likely Phishing'
 
 export interface AnalyzeResponse {
+  scan_id: string
+  scanned_at: string
   url: string
   final_url?: string | null
   prediction: Prediction
@@ -13,8 +15,26 @@ export interface AnalyzeResponse {
   reasons: string[]
   warnings: string[]
   positives: string[]
+  score_breakdown: ScoreBreakdown
   model_source: string
   summary: string
+}
+
+export interface ScoreEvidence {
+  category: string
+  label: string
+  severity: string
+  points: number
+}
+
+export interface ScoreBreakdown {
+  risk_score: number
+  trust_score: number
+  probability: number
+  confidence: string
+  category_scores: Record<string, number>
+  evidence: ScoreEvidence[]
+  positive_offsets: number
 }
 
 export interface DomainIntelligence {

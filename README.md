@@ -22,6 +22,7 @@ The app lets a user paste a URL, run a scan, and receive a trust score, risk sco
 - RDAP domain-age lookup when registration data is available
 - Typo-squatting similarity checks against major brand domains
 - In-memory scan caching and basic API rate limiting
+- Weighted scoring engine with category scores and ranked evidence
 - Common security header checks
 - ML model loader using Joblib when a trained model exists
 - Clearly labelled fallback heuristic when no model file is available
@@ -42,7 +43,7 @@ The app lets a user paste a URL, run a scan, and receive a trust score, risk sco
 4. The scanner inspects TLS, redirects, headers, forms, password inputs, credential fields, external form actions, scripts, iframes, links, brand mentions, and page metadata.
 5. A domain intelligence layer checks DNS posture, RDAP age, email-authentication hints, and typo-squatting similarity.
 6. If `backend/models/phishing_url_model.joblib` exists, the backend uses that model's phishing probability. Otherwise it uses a labelled fallback heuristic.
-7. Signals are combined into a 0-100 trust score, risk score, verdict, and explanation.
+7. Signals are converted into category scores, ranked evidence, a 0-100 trust score, risk score, verdict, and explanation.
 
 ## Run Backend
 
