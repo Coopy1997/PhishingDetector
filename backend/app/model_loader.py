@@ -89,8 +89,19 @@ class URLModel:
             score += 0.12
         if features["entropy_score"] > 4.7:
             score += 0.08
+        if features.get("has_suspicious_tld"):
+            score += 0.10
+        if features.get("brand_keyword_in_subdomain"):
+            score += 0.16
+        if features.get("brand_impersonation_domain"):
+            score += 0.18
+        if features.get("contains_url_in_query"):
+            score += 0.16
+        if features.get("path_depth", 0) >= 5:
+            score += 0.06
+        if features.get("hostname_digit_ratio", 0) > 0.25:
+            score += 0.07
         return round(max(0.01, min(0.99, score)), 4)
 
 
 model = URLModel()
-

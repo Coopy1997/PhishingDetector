@@ -40,8 +40,22 @@ def build_reasons(features: Dict[str, float]) -> List[str]:
     if features["entropy_score"] > 4.7:
         reasons.append("The URL has a high randomness score.")
 
+    if features.get("has_suspicious_tld"):
+        reasons.append("The domain uses a top-level domain often abused in phishing campaigns.")
+
+    if features.get("brand_keyword_in_subdomain"):
+        reasons.append("A major brand name appears in the subdomain rather than the registered domain.")
+
+    if features.get("brand_impersonation_domain"):
+        reasons.append("The domain appears to use a major brand name outside that brand's normal domain.")
+
+    if features.get("contains_url_in_query"):
+        reasons.append("The query string appears to contain another URL.")
+
+    if features.get("path_depth", 0) >= 5:
+        reasons.append("The URL path is deeply nested.")
+
     if len(reasons) == 1 and features["has_https"]:
         reasons.append("No major suspicious URL patterns were detected.")
 
     return reasons[:6]
-

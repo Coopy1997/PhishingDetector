@@ -21,17 +21,18 @@ import type { AnalyzeResponse } from './types'
 
 const examples = [
   'https://www.google.com',
-  'https://github.com/Coopy1997/PhishingDetector',
+  'https://www.microsoft.com',
   'http://login-verify-account-security.example.com/update?session=12345',
 ]
 
 const checks = [
-  'URL reputation signals',
+  'URL risk signals',
   'Redirect chain',
   'TLS certificate',
   'Security headers',
   'Login forms',
   'External form actions',
+  'Brand impersonation',
   'Suspicious keywords',
   'Page structure',
 ]
@@ -54,6 +55,11 @@ function valueOf(result: AnalyzeResponse, key: string) {
   if (value === false) return 'No'
   if (value === null || value === undefined || value === '') return 'Not found'
   return String(value)
+}
+
+function stringList(result: AnalyzeResponse, key: string) {
+  const value = result.inspection[key]
+  return Array.isArray(value) ? value.map(String) : []
 }
 
 export default function App() {
@@ -237,16 +243,10 @@ export default function App() {
               </section>
 
               <section className="grid gap-4 md:grid-cols-2">
-                <Panel title="Warnings" empty="No major warnings from the live inspection.">
-                  {result.warnings.map((warning) => (
-                    <li key={warning}>{warning}</li>
-                  ))}
-                </Panel>
-                <Panel title="Positive signals" empty="No positive signals were collected.">
-                  {result.positives.map((positive) => (
-                    <li key={positive}>{positive}</li>
-                  ))}
-                </Panel>
+                <Panel title="Warnings" empty="No major warnings from the live inspection." items={result.warnings} />
+                <Panel title="Positive signals" empty="No positive signals were collected." items={result.positives} />
+                <Panel title="Risk factors" empty="No named risk factors were triggered." items={stringList(result, 'risk_factors')} />
+                <Panel title="Redirect chain" empty="No redirects were followed." items={stringList(result, 'redirect_chain')} />
               </section>
 
               <section className="rounded-xl border border-slate-200 bg-slate-50 p-4">
@@ -258,6 +258,9 @@ export default function App() {
                   <Detail label="Content type" value={valueOf(result, 'content_type')} />
                   <Detail label="Forms" value={valueOf(result, 'forms_count')} />
                   <Detail label="Password fields" value={valueOf(result, 'password_fields')} />
+                  <Detail label="Credential fields" value={valueOf(result, 'credential_fields')} />
+                  <Detail label="URL brand impersonation" value={valueOf(result, 'url_brand_impersonation')} />
+                  <Detail label="Page brand mismatch" value={valueOf(result, 'brand_mismatch')} />
                   <Detail label="External form actions" value={valueOf(result, 'external_form_actions')} />
                   <Detail label="Missing headers" value={Array.isArray(result.inspection.missing_security_headers) ? result.inspection.missing_security_headers.join(', ') || 'None' : 'Not found'} />
                 </dl>
@@ -279,13 +282,19 @@ function Metric({ icon, label, value }: { icon: ReactNode; label: string; value:
   )
 }
 
-function Panel({ title, empty, children }: { title: string; empty: string; children: ReactNode }) {
-  const items = Array.isArray(children) ? children.filter(Boolean) : children
-  const hasItems = Array.isArray(items) ? items.length > 0 : Boolean(items)
+function Panel({ title, empty, items }: { title: string; empty: string; items: string[] }) {
   return (
     <div className="rounded-xl border border-slate-200 p-4">
       <h2 className="font-semibold">{title}</h2>
-      {hasItems ? <ul className="mt-3 list-inside list-disc space-y-2 text-sm text-slate-700">{children}</ul> : <p className="mt-3 text-sm text-slate-500">{empty}</p>}
+      {items.length > 0 ? (
+        <ul className="mt-3 list-inside list-disc space-y-2 text-sm text-slate-700">
+          {items.map((item) => (
+            <li key={item} className="break-words">{item}</li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-3 text-sm text-slate-500">{empty}</p>
+      )}
     </div>
   )
 }

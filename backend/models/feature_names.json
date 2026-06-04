@@ -30,5 +30,14 @@
   "contains_update_keyword",
   "contains_account_keyword",
   "contains_bank_keyword",
-  "contains_crypto_keyword"
+  "contains_crypto_keyword",
+  "path_depth",
+  "has_suspicious_tld",
+  "contains_brand_keyword",
+  "brand_keyword_in_subdomain",
+  "has_repeated_chars",
+  "contains_url_in_query",
+  "domain_entropy_score",
+  "hostname_digit_ratio",
+  "brand_impersonation_domain"
 ]

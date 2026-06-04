@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -38,7 +40,7 @@ def health() -> HealthResponse:
 async def analyze(request: AnalyzeRequest) -> AnalyzeResponse:
     features = extract_url_features(request.url)
     probability, source = model.predict_probability(request.url, features)
-    inspection = inspect_url(request.url)
+    inspection = await asyncio.to_thread(inspect_url, request.url)
     combined_probability = max(0.01, min(0.99, probability + inspection.risk_adjustment))
     risk_score = int(round(combined_probability * 100))
     trust_score = 100 - risk_score
@@ -46,6 +48,11 @@ async def analyze(request: AnalyzeRequest) -> AnalyzeResponse:
     reasons.extend(inspection.warnings[:5])
     if not inspection.warnings and inspection.positives:
         reasons.extend(inspection.positives[:3])
+    inspection_details = inspection.to_dict()
+    static_factors = _static_risk_factors(features)
+    inspection_details["static_risk_factors"] = static_factors
+    inspection_details["risk_factors"] = [*static_factors, *inspection.risk_factors]
+    inspection_details["url_brand_impersonation"] = bool(features.get("brand_impersonation_domain"))
 
     return AnalyzeResponse(
         url=request.url,
@@ -56,7 +63,7 @@ async def analyze(request: AnalyzeRequest) -> AnalyzeResponse:
         confidence=confidence_label(combined_probability),
         probability=round(combined_probability, 4),
         features=features,
-        inspection=inspection.to_dict(),
+        inspection=inspection_details,
         reasons=reasons[:9],
         warnings=inspection.warnings,
         positives=inspection.positives,
@@ -86,3 +93,28 @@ def _summary(trust_score: int, checked: bool, reachable: bool) -> str:
     if checked and not reachable:
         return "This link could not be fully inspected and has elevated risk."
     return "This link shows multiple phishing-risk signals."
+
+
+def _static_risk_factors(features: dict[str, float]) -> list[str]:
+    factors: list[str] = []
+    mapping = {
+        "has_ip_address": "ip_address_host",
+        "has_at_symbol": "at_symbol",
+        "has_double_slash_redirect": "double_slash_redirect",
+        "has_suspicious_keyword": "suspicious_keywords",
+        "has_url_shortener": "url_shortener",
+        "has_suspicious_tld": "suspicious_tld",
+        "brand_keyword_in_subdomain": "brand_in_subdomain",
+        "brand_impersonation_domain": "brand_impersonation_domain",
+        "contains_url_in_query": "url_embedded_in_query",
+        "contains_percent_encoding": "percent_encoding",
+        "contains_punycode": "punycode_hostname",
+    }
+    for feature_name, factor in mapping.items():
+        if features.get(feature_name):
+            factors.append(factor)
+    if features.get("path_depth", 0) >= 5:
+        factors.append("deep_path")
+    if features.get("entropy_score", 0) > 4.7:
+        factors.append("high_url_entropy")
+    return factors

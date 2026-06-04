@@ -41,6 +41,82 @@ URL_SHORTENERS = {
     "rebrand.ly",
 }
 
+SUSPICIOUS_TLDS = {
+    "best",
+    "bid",
+    "buzz",
+    "cam",
+    "cc",
+    "cf",
+    "click",
+    "club",
+    "country",
+    "download",
+    "fit",
+    "gq",
+    "icu",
+    "info",
+    "kim",
+    "link",
+    "live",
+    "loan",
+    "lol",
+    "men",
+    "ml",
+    "monster",
+    "party",
+    "pw",
+    "quest",
+    "rest",
+    "review",
+    "shop",
+    "site",
+    "sucks",
+    "tk",
+    "top",
+    "wang",
+    "win",
+    "work",
+    "world",
+    "xyz",
+}
+
+BRAND_KEYWORDS = {
+    "amazon",
+    "apple",
+    "bankofamerica",
+    "binance",
+    "coinbase",
+    "facebook",
+    "github",
+    "google",
+    "instagram",
+    "microsoft",
+    "netflix",
+    "office",
+    "outlook",
+    "paypal",
+    "stripe",
+}
+
+OFFICIAL_BRAND_DOMAINS = {
+    "amazon": {"amazon.com"},
+    "apple": {"apple.com"},
+    "bankofamerica": {"bankofamerica.com"},
+    "binance": {"binance.com"},
+    "coinbase": {"coinbase.com"},
+    "facebook": {"facebook.com", "fb.com"},
+    "github": {"github.com"},
+    "google": {"google.com"},
+    "instagram": {"instagram.com"},
+    "microsoft": {"microsoft.com", "live.com", "office.com", "outlook.com"},
+    "netflix": {"netflix.com"},
+    "office": {"office.com", "office365.com"},
+    "outlook": {"outlook.com", "live.com"},
+    "paypal": {"paypal.com"},
+    "stripe": {"stripe.com"},
+}
+
 FEATURE_NAMES = [
     "url_length",
     "domain_length",
@@ -74,6 +150,15 @@ FEATURE_NAMES = [
     "contains_account_keyword",
     "contains_bank_keyword",
     "contains_crypto_keyword",
+    "path_depth",
+    "has_suspicious_tld",
+    "contains_brand_keyword",
+    "brand_keyword_in_subdomain",
+    "has_repeated_chars",
+    "contains_url_in_query",
+    "domain_entropy_score",
+    "hostname_digit_ratio",
+    "brand_impersonation_domain",
 ]
 
 
@@ -102,6 +187,25 @@ def _has_port(parsed_netloc: str) -> bool:
     return ":" in host_port and not host_port.endswith(":")
 
 
+def _has_repeated_chars(value: str) -> bool:
+    return bool(re.search(r"(.)\1{3,}", value))
+
+
+def _registrable_domain(hostname: str) -> str:
+    parts = [part for part in hostname.lower().strip(".").split(".") if part]
+    if len(parts) < 2:
+        return hostname.lower()
+    return ".".join(parts[-2:])
+
+
+def _brand_impersonation(hostname: str, brand_hits: List[str]) -> bool:
+    domain = _registrable_domain(hostname)
+    for brand in brand_hits:
+        if domain not in OFFICIAL_BRAND_DOMAINS.get(brand, set()):
+            return True
+    return False
+
+
 def extract_url_features(url: str) -> Dict[str, float]:
     normalized = _normalize_url(url)
     parsed = urlparse(normalized)
@@ -115,6 +219,9 @@ def extract_url_features(url: str) -> Dict[str, float]:
     special_chars = re.findall(r"[^a-zA-Z0-9]", normalized)
     digits = re.findall(r"\d", normalized)
     keyword_hits = [keyword for keyword in SUSPICIOUS_KEYWORDS if keyword in url_lower]
+    brand_hits = [brand for brand in BRAND_KEYWORDS if brand in url_lower]
+    subdomain_text = ".".join(hostname_parts[:-2]) if len(hostname_parts) > 2 else ""
+    hostname_digits = re.findall(r"\d", hostname)
 
     features: Dict[str, float] = {
         "url_length": len(normalized),
@@ -149,6 +256,15 @@ def extract_url_features(url: str) -> Dict[str, float]:
         "contains_account_keyword": int("account" in url_lower),
         "contains_bank_keyword": int("bank" in url_lower),
         "contains_crypto_keyword": int("crypto" in url_lower or "wallet" in url_lower),
+        "path_depth": len([part for part in path.split("/") if part]),
+        "has_suspicious_tld": int(tld in SUSPICIOUS_TLDS),
+        "contains_brand_keyword": int(bool(brand_hits)),
+        "brand_keyword_in_subdomain": int(any(brand in subdomain_text for brand in BRAND_KEYWORDS)),
+        "has_repeated_chars": int(_has_repeated_chars(hostname)),
+        "contains_url_in_query": int(bool(re.search(r"https?%3a|https?://|www\.", query.lower()))),
+        "domain_entropy_score": _entropy(hostname),
+        "hostname_digit_ratio": round(len(hostname_digits) / max(len(hostname), 1), 4),
+        "brand_impersonation_domain": int(_brand_impersonation(hostname, brand_hits)),
     }
 
     return {name: features[name] for name in FEATURE_NAMES}
