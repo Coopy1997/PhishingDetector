@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720" role="img" aria-label="Screenshot placeholder">
+  <rect width="1200" height="720" fill="#06111f"/>
+  <path d="M0 120H1200M0 240H1200M0 360H1200M0 480H1200M0 600H1200M120 0V720M240 0V720M360 0V720M480 0V720M600 0V720M720 0V720M840 0V720M960 0V720M1080 0V720" stroke="#2ee9ff" stroke-opacity=".08"/>
+  <rect x="110" y="96" width="980" height="528" rx="14" fill="#0d1b2f" fill-opacity=".78" stroke="#ffffff" stroke-opacity=".12"/>
+  <text x="600" y="320" text-anchor="middle" fill="#e2f8ff" font-family="Arial, sans-serif" font-size="46" font-weight="700">Phishing Detection AI Web App</text>
+  <text x="600" y="374" text-anchor="middle" fill="#8fdfff" font-family="Arial, sans-serif" font-size="24">Screenshot placeholder</text>
+  <rect x="420" y="430" width="360" height="62" rx="8" fill="#2ee9ff" fill-opacity=".16" stroke="#2ee9ff" stroke-opacity=".4"/>
+  <text x="600" y="469" text-anchor="middle" fill="#2ee9ff" font-family="Arial, sans-serif" font-size="22">Analyze URL</text>
+</svg>

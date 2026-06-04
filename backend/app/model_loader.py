@@ -1,0 +1,96 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Dict, Tuple
+
+import joblib
+import numpy as np
+
+from app.feature_extractor import FEATURE_NAMES, feature_vector
+
+
+BASE_DIR = Path(__file__).resolve().parents[1]
+MODELS_DIR = BASE_DIR / "models"
+MODEL_PATH = MODELS_DIR / "phishing_url_model.joblib"
+FEATURE_NAMES_PATH = MODELS_DIR / "feature_names.json"
+
+
+def prediction_label(score: int) -> str:
+    if score < 30:
+        return "Likely Legitimate"
+    if score < 60:
+        return "Suspicious"
+    return "Likely Phishing"
+
+
+def confidence_label(probability: float) -> str:
+    distance = abs(probability - 0.5)
+    if distance < 0.15:
+        return "Low"
+    if distance < 0.35:
+        return "Medium"
+    return "High"
+
+
+class URLModel:
+    def __init__(self) -> None:
+        self.model = None
+        self.feature_names = FEATURE_NAMES
+        self.model_loaded = False
+        self.model_source = "fallback heuristic"
+        self._load()
+
+    def _load(self) -> None:
+        if MODEL_PATH.exists():
+            self.model = joblib.load(MODEL_PATH)
+            if FEATURE_NAMES_PATH.exists():
+                self.feature_names = json.loads(FEATURE_NAMES_PATH.read_text(encoding="utf-8"))
+            self.model_loaded = True
+            self.model_source = "ML model"
+
+    def predict_probability(self, url: str, features: Dict[str, float]) -> Tuple[float, str]:
+        if self.model_loaded and self.model is not None:
+            values = np.array([[float(features[name]) for name in self.feature_names]])
+            if hasattr(self.model, "predict_proba"):
+                probability = float(self.model.predict_proba(values)[0][1])
+            else:
+                probability = float(self.model.predict(values)[0])
+            return max(0.0, min(1.0, probability)), self.model_source
+
+        return self._fallback_probability(features), self.model_source
+
+    @staticmethod
+    def _fallback_probability(features: Dict[str, float]) -> float:
+        score = 0.08
+        weights = {
+            "has_https": -0.16,
+            "has_http": 0.06,
+            "has_ip_address": 0.22,
+            "has_at_symbol": 0.18,
+            "has_double_slash_redirect": 0.16,
+            "has_port": 0.08,
+            "has_suspicious_keyword": 0.16,
+            "has_url_shortener": 0.14,
+            "contains_percent_encoding": 0.09,
+            "contains_punycode": 0.08,
+        }
+        for name, weight in weights.items():
+            score += weight * float(features.get(name, 0))
+        if features["url_length"] > 90:
+            score += 0.12
+        if features["num_subdomains"] >= 3:
+            score += 0.12
+        if features["num_hyphens"] >= 3:
+            score += 0.08
+        if features["num_digits"] >= 8:
+            score += 0.07
+        if features["suspicious_keyword_count"] >= 3:
+            score += 0.12
+        if features["entropy_score"] > 4.7:
+            score += 0.08
+        return round(max(0.01, min(0.99, score)), 4)
+
+
+model = URLModel()
+
