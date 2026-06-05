@@ -132,12 +132,16 @@ async def analyze_link(request: AnalyzeRequest) -> AnalyzeResponse:
 
 @app.get("/api/model-info")
 def model_info() -> dict[str, object]:
+    model_metrics = model.model_metadata.get("metrics", []) if hasattr(model, "model_metadata") else []
     return {
         "model_type": "URL classifier + live page inspection" if model.model_loaded else "Fallback heuristic + live page inspection",
         "model_loaded": model.model_loaded,
+        "model_source": model.model_source,
         "feature_count": len(FEATURE_NAMES),
         "features": FEATURE_NAMES,
-        "training_info": "Run backend/training/train_model.py with a CSV containing url/URL and label/Label/status columns.",
+        "training_rows": model.model_metadata.get("training_rows") if hasattr(model, "model_metadata") else None,
+        "metrics": model_metrics,
+        "training_info": "Run backend/training/generate_seed_dataset.py, then backend/training/train_model.py with a CSV containing url/URL and label/Label/status columns.",
         "capabilities": "Checks URL structure, redirects, reachability, TLS, forms, password fields, external form posts, scripts, and common security headers.",
         "limitations": "The scanner uses safe HTTP inspection and blocks private/local network targets. It does not exploit systems, bypass protections, or submit forms.",
     }

@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   ChevronDown,
   Clock,
+  Copy,
   ExternalLink,
   Fingerprint,
   Globe,
@@ -151,6 +152,32 @@ function confidenceLabel(result: AnalyzeResponse) {
   if (result.confidence === 'High') return 'Strong answer'
   if (result.confidence === 'Medium') return 'Good first check'
   return 'Limited signal'
+}
+
+function riskBand(result: AnalyzeResponse) {
+  if (result.trust_score >= 75) return 'Low risk'
+  if (result.trust_score >= 45) return 'Mixed signals'
+  return 'High risk'
+}
+
+function checkedTime(result: AnalyzeResponse) {
+  try {
+    return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(result.scanned_at))
+  } catch {
+    return 'Just now'
+  }
+}
+
+function reportText(result: AnalyzeResponse) {
+  const currentVerdict = verdict(result.trust_score)
+  const reasons = simpleReasons(result)
+  return [
+    `LinkScope result for ${domainFromUrl(result.final_url || result.url)}`,
+    `Trust score: ${result.trust_score}/100 (${currentVerdict.label})`,
+    `Advice: ${currentVerdict.action}`,
+    reasons.length ? `Why: ${reasons.join(' ')}` : '',
+    `Checked: ${checkedTime(result)}`,
+  ].filter(Boolean).join('\n')
 }
 
 export default function App() {
@@ -309,6 +336,8 @@ export default function App() {
 }
 
 function ResultModal({ result, onClose }: { result: AnalyzeResponse; onClose: () => void }) {
+  const [copied, setCopied] = useState(false)
+
   useEffect(() => {
     function closeOnEscape(event: KeyboardEvent) {
       if (event.key === 'Escape') onClose()
@@ -317,6 +346,16 @@ function ResultModal({ result, onClose }: { result: AnalyzeResponse; onClose: ()
     window.addEventListener('keydown', closeOnEscape)
     return () => window.removeEventListener('keydown', closeOnEscape)
   }, [onClose])
+
+  async function copyReport() {
+    try {
+      await navigator.clipboard.writeText(reportText(result))
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 1600)
+    } catch {
+      setCopied(false)
+    }
+  }
 
   return (
     <div
@@ -332,6 +371,15 @@ function ResultModal({ result, onClose }: { result: AnalyzeResponse; onClose: ()
         aria-labelledby="result-title"
         onMouseDown={(event) => event.stopPropagation()}
       >
+        <button
+          type="button"
+          onClick={copyReport}
+          className="absolute right-16 top-3 z-10 inline-flex h-11 items-center justify-center gap-2 rounded-full border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 hover:text-slate-950 sm:right-16 sm:top-4 sm:h-10"
+          aria-label="Copy report"
+        >
+          <Copy size={17} />
+          <span className="hidden sm:inline">{copied ? 'Copied' : 'Copy'}</span>
+        </button>
         <button
           type="button"
           onClick={onClose}
@@ -353,6 +401,7 @@ function SimpleResult({ result }: { result: AnalyzeResponse }) {
   const reasons = simpleReasons(result)
   const domain = domainInfo(result)
   const inspectedDomain = domainFromUrl(result.final_url || result.url)
+  const reasonIcon = currentVerdict.tone === 'safe' ? CheckCircle2 : TriangleAlert
 
   return (
     <div className="grid h-full min-h-0 gap-3 overflow-auto pr-1 sm:gap-4 lg:grid-cols-[1fr_0.92fr] lg:overflow-hidden lg:pr-0" aria-live="polite">
@@ -383,6 +432,14 @@ function SimpleResult({ result }: { result: AnalyzeResponse }) {
               <div id="result-title" className="mb-2 text-xs font-bold uppercase tracking-[0.14em] text-slate-500 sm:text-sm">{confidenceLabel(result)}</div>
               <h2 className="text-balance text-2xl font-semibold leading-tight sm:text-3xl lg:text-[2.15rem]">{currentVerdict.headline}</h2>
               <p className="mt-2 text-sm leading-6 sm:text-base sm:leading-7">{currentVerdict.short}</p>
+              <div className="mt-3 flex flex-wrap justify-center gap-2 sm:justify-start">
+                <span className="rounded-full bg-white/85 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.12em] text-slate-600 ring-1 ring-slate-200/70">
+                  {riskBand(result)}
+                </span>
+                <span className="rounded-full bg-white/85 px-3 py-1.5 text-xs font-semibold text-slate-600 ring-1 ring-slate-200/70">
+                  Checked {checkedTime(result)}
+                </span>
+              </div>
             </div>
           </div>
         </div>
@@ -403,7 +460,11 @@ function SimpleResult({ result }: { result: AnalyzeResponse }) {
           <div className="mt-3 grid gap-2">
             {(reasons.length ? reasons.slice(0, 3) : ['No major warning signs were found.']).map((reason) => (
               <div key={reason} className="flex items-start gap-3 rounded-xl bg-slate-50 p-3 text-sm leading-6 text-slate-800 sm:text-base">
-                <CheckCircle2 size={19} className="mt-0.5 shrink-0 text-teal-700" />
+                {reasonIcon === CheckCircle2 ? (
+                  <CheckCircle2 size={19} className="mt-0.5 shrink-0 text-teal-700" />
+                ) : (
+                  <TriangleAlert size={19} className="mt-0.5 shrink-0 text-amber-700" />
+                )}
                 <span>{reason}</span>
               </div>
             ))}
@@ -440,6 +501,9 @@ function AdvancedDetails({ result, domain, compact = false }: { result: AnalyzeR
         <AdvancedFact icon={<Globe size={16} />} label="Domain" value={domain.registrable_domain || 'Not found'} />
         <AdvancedFact icon={<Globe size={16} />} label="DNS works" value={yesNo(domain.dns_resolves)} />
         <AdvancedFact icon={<Globe size={16} />} label="Email protection" value={`SPF: ${yesNo(domain.has_spf)} / DMARC: ${yesNo(domain.has_dmarc)}`} />
+        <AdvancedFact icon={<Fingerprint size={16} />} label="Model" value={result.model_source} />
+        <AdvancedFact icon={<Clock size={16} />} label="Checked" value={checkedTime(result)} />
+        <AdvancedFact icon={<Fingerprint size={16} />} label="Scan ID" value={result.scan_id.slice(0, 8)} />
       </div>
     </details>
   )

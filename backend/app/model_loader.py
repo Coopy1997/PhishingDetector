@@ -36,6 +36,7 @@ class URLModel:
     def __init__(self) -> None:
         self.model = None
         self.json_model = None
+        self.model_metadata: dict[str, object] = {}
         self.feature_names = FEATURE_NAMES
         self.model_loaded = False
         self.model_source = "fallback heuristic"
@@ -45,6 +46,7 @@ class URLModel:
         if MODEL_JSON_PATH.exists():
             data = json.loads(MODEL_JSON_PATH.read_text(encoding="utf-8"))
             self.json_model = data
+            self.model_metadata = data
             self.feature_names = [str(name) for name in data.get("feature_names", FEATURE_NAMES)]
             self.model_loaded = True
             self.model_source = str(data.get("model_source", "URL logistic model"))
