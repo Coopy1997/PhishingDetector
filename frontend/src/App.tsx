@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import type { FormEvent, ReactNode } from 'react'
+import type { CSSProperties, FormEvent, ReactNode } from 'react'
 import {
   AlertTriangle,
   BadgeCheck,
@@ -30,7 +30,7 @@ const examples = [
   { label: 'Risk sample', url: 'http://login-verify-account-security.example.com/update?session=12345' },
 ]
 
-const checks = ['URL tricks', 'Live page', 'Redirects', 'TLS', 'Forms', 'DNS', 'Brand match', 'Headers']
+const checks = ['URL risk', 'Live page', 'Redirects', 'TLS', 'Forms', 'DNS', 'Brand', 'Headers']
 
 type VerdictTone = 'safe' | 'caution' | 'danger'
 
@@ -65,25 +65,31 @@ function verdict(score: number) {
 function toneClasses(tone: VerdictTone) {
   if (tone === 'safe') {
     return {
-      panel: 'border-emerald-300 bg-emerald-50 text-emerald-950',
+      panel: 'border-emerald-300 bg-gradient-to-br from-emerald-50 to-white text-emerald-950',
       badge: 'bg-emerald-700 text-white',
       bar: 'bg-emerald-600',
       glow: 'shadow-emerald-100',
+      score: '#059669',
+      subtle: 'text-emerald-700',
     }
   }
   if (tone === 'caution') {
     return {
-      panel: 'border-amber-300 bg-amber-50 text-amber-950',
+      panel: 'border-amber-300 bg-gradient-to-br from-amber-50 to-white text-amber-950',
       badge: 'bg-amber-700 text-white',
       bar: 'bg-amber-500',
       glow: 'shadow-amber-100',
+      score: '#d97706',
+      subtle: 'text-amber-700',
     }
   }
   return {
-    panel: 'border-rose-300 bg-rose-50 text-rose-950',
+    panel: 'border-rose-300 bg-gradient-to-br from-rose-50 to-white text-rose-950',
     badge: 'bg-rose-700 text-white',
     bar: 'bg-rose-600',
     glow: 'shadow-rose-100',
+    score: '#e11d48',
+    subtle: 'text-rose-700',
   }
 }
 
@@ -145,6 +151,30 @@ function yesNo(value: unknown) {
   return String(value)
 }
 
+function domainFromUrl(rawUrl: string) {
+  try {
+    return new URL(rawUrl).hostname.replace(/^www\./, '')
+  } catch {
+    return 'Unknown domain'
+  }
+}
+
+function grade(score: number) {
+  if (score >= 90) return 'A'
+  if (score >= 75) return 'B'
+  if (score >= 60) return 'C'
+  if (score >= 45) return 'D'
+  return 'F'
+}
+
+function formatTime(value: string) {
+  try {
+    return new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  } catch {
+    return 'Now'
+  }
+}
+
 export default function App() {
   const [url, setUrl] = useState(examples[0].url)
   const [result, setResult] = useState<AnalyzeResponse | null>(null)
@@ -176,11 +206,11 @@ export default function App() {
   }
 
   return (
-    <main className="h-screen overflow-hidden bg-[#f5f7fb] text-slate-950">
+    <main className="premium-shell h-screen overflow-hidden text-slate-950">
       <div className="mx-auto flex h-full max-w-7xl flex-col px-5 py-4">
-        <header className="flex shrink-0 items-center justify-between border-b border-slate-200 pb-3">
+        <header className="flex shrink-0 items-center justify-between border-b border-slate-200/80 pb-3">
           <div className="flex items-center gap-3">
-            <span className="grid h-10 w-10 place-items-center rounded-lg bg-slate-950 text-white">
+            <span className="grid h-10 w-10 place-items-center rounded-xl bg-slate-950 text-white shadow-lg shadow-slate-300">
               <Fingerprint size={22} />
             </span>
             <div>
@@ -188,24 +218,25 @@ export default function App() {
               <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">Phishing Checker</div>
             </div>
           </div>
-          <div className="hidden items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 sm:flex">
-            <Clock size={16} /> Live trust scoring
+          <div className="hidden items-center gap-2 rounded-full border border-slate-200 bg-white/85 px-4 py-2 text-sm font-medium text-slate-700 shadow-sm sm:flex">
+            <span className="h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_0_4px_rgba(16,185,129,0.15)]" />
+            <Clock size={16} /> Live scanner online
           </div>
         </header>
 
         <section className="grid min-h-0 flex-1 gap-4 py-4 lg:grid-cols-[0.78fr_1.22fr]">
           <aside className="min-h-0 space-y-3">
             <div>
-              <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-teal-700">One-page link report</p>
-              <h1 className="text-3xl font-semibold leading-[0.98] tracking-tight text-slate-950 xl:text-4xl">
-                Check a link before you trust it.
+              <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-teal-700">One-page trust report</p>
+              <h1 className="text-balance text-3xl font-semibold leading-[0.98] tracking-tight text-slate-950 xl:text-4xl">
+                Scan any link.
               </h1>
               <p className="mt-2 max-w-xl text-sm leading-6 text-slate-600">
-                Paste a URL and get a simple verdict, trust score, reasons, and next steps on one screen.
+                Get a clear verdict, trust score, reasons, and next steps on one screen.
               </p>
             </div>
 
-            <form onSubmit={submit} className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+            <form onSubmit={submit} className="rounded-2xl border border-slate-200 bg-white/90 p-3 shadow-xl shadow-slate-200/70 backdrop-blur">
               <div className="flex gap-2">
                 <label className="relative min-w-0 flex-1">
                   <span className="sr-only">URL to scan</span>
@@ -213,7 +244,7 @@ export default function App() {
                   <input
                     value={url}
                     onChange={(event) => setUrl(event.target.value)}
-                    className="h-12 w-full rounded-lg border border-slate-200 bg-slate-50 pl-10 pr-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-slate-950 focus:bg-white focus:ring-4 focus:ring-slate-200"
+                    className="h-12 w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-3 text-sm font-medium outline-none transition placeholder:text-slate-400 focus:border-slate-950 focus:bg-white focus:ring-4 focus:ring-slate-200"
                     placeholder="https://example.com/login"
                     inputMode="url"
                     autoComplete="url"
@@ -222,7 +253,7 @@ export default function App() {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-lg bg-slate-950 px-4 text-sm font-semibold text-white transition hover:bg-slate-800 focus:outline-none focus:ring-4 focus:ring-slate-300 disabled:cursor-wait disabled:opacity-70"
+                  className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-slate-950 px-5 text-sm font-semibold text-white shadow-lg shadow-slate-300 transition hover:-translate-y-0.5 hover:bg-slate-800 focus:outline-none focus:ring-4 focus:ring-slate-300 disabled:translate-y-0 disabled:cursor-wait disabled:opacity-70"
                 >
                   {loading ? <Loader2 className="animate-spin" size={18} /> : <Search size={18} />}
                   Scan
@@ -234,7 +265,7 @@ export default function App() {
                     key={example.url}
                     type="button"
                     onClick={() => setUrl(example.url)}
-                    className="min-w-0 rounded-md border border-slate-200 bg-slate-50 px-2 py-2 text-left transition hover:border-slate-300 hover:bg-white"
+                  className="min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-2 py-2 text-left transition hover:-translate-y-0.5 hover:border-slate-300 hover:bg-white hover:shadow-sm"
                   >
                     <span className="block text-[10px] font-bold uppercase tracking-[0.13em] text-slate-500">{example.label}</span>
                     <span className="mt-1 block truncate text-xs font-medium text-slate-700">{example.url}</span>
@@ -252,7 +283,7 @@ export default function App() {
 
             <div className="grid grid-cols-2 gap-2">
               {checks.map((check) => (
-                <div key={check} className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700">
+                <div key={check} className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white/90 px-3 py-1.5 text-sm font-medium text-slate-700 shadow-sm">
                   <CheckCircle2 size={16} className="shrink-0 text-teal-700" />
                   {check}
                 </div>
@@ -260,25 +291,35 @@ export default function App() {
             </div>
           </aside>
 
-          <section className="min-h-0 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl shadow-slate-200/70">
+          <section className="min-h-0 rounded-[1.35rem] border border-slate-200 bg-white/92 p-3 shadow-2xl shadow-slate-300/60 backdrop-blur">
             {!result && !loading && <PreviewPanel />}
             {loading && <LoadingPanel />}
             {result && (
               <div className="grid h-full min-h-0 gap-3 lg:grid-cols-[0.88fr_1.12fr]">
                 <div className="min-h-0 space-y-2">
-                  <section className={`rounded-xl border p-3 shadow-lg ${classes.glow} ${classes.panel}`}>
+                  <section className={`rounded-[1.1rem] border p-3 shadow-xl ${classes.glow} ${classes.panel}`}>
                     <div className="flex items-start justify-between gap-3">
                       <div>
                         <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-semibold ${classes.badge}`}>
                           <VerdictIcon size={17} /> {currentVerdict.label}
                         </span>
-                        <div className="mt-2 flex items-end gap-3">
-                          <div className="text-5xl font-semibold tracking-tight">{result.trust_score}</div>
-                          <div className="pb-2 text-xs font-bold uppercase tracking-[0.18em]">Trust score</div>
+                        <div className="mt-2 flex items-center gap-3">
+                          <div
+                            className="score-ring grid h-20 w-20 place-items-center rounded-full p-1"
+                            style={{ '--score-value': result.trust_score, '--score-color': classes.score } as CSSProperties}
+                          >
+                            <div className="grid h-full w-full place-items-center rounded-full bg-white">
+                              <span className="text-3xl font-semibold tracking-tight">{result.trust_score}</span>
+                            </div>
+                          </div>
+                          <div>
+                            <div className="text-xs font-bold uppercase tracking-[0.18em]">Trust score</div>
+                            <div className={`mt-1 text-sm font-semibold ${classes.subtle}`}>Grade {grade(result.trust_score)} • {result.confidence} confidence</div>
+                          </div>
                         </div>
                       </div>
-                      <div className="rounded-lg bg-white px-4 py-3 text-right text-slate-900 shadow-sm">
-                        <div className="text-xs font-medium text-slate-500">Risk</div>
+                      <div className="rounded-xl border border-white/80 bg-white px-4 py-3 text-right text-slate-900 shadow-sm">
+                        <div className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">Risk</div>
                         <div className="text-2xl font-semibold">{result.risk_score}</div>
                       </div>
                     </div>
@@ -286,18 +327,22 @@ export default function App() {
                       <div className={`h-full rounded-full ${classes.bar}`} style={{ width: `${result.trust_score}%` }} />
                     </div>
                     <p className="mt-2 text-sm font-semibold leading-5">{currentVerdict.plain}</p>
+                    <div className="mt-2 flex items-center gap-2 text-xs font-semibold text-slate-600">
+                      <span className="truncate rounded-full bg-white/80 px-2.5 py-1">{domainFromUrl(result.final_url || result.url)}</span>
+                      <span className="rounded-full bg-white/80 px-2.5 py-1">{formatTime(result.scanned_at)}</span>
+                    </div>
                   </section>
 
                   <CompactNotice icon={<Ban size={18} />} title="Recommended action" text={currentVerdict.action} tone={currentVerdict.tone} />
 
-                  <section className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                  <section className="rounded-[1rem] border border-slate-200 bg-slate-50/90 p-3 shadow-sm">
                     <div className="mb-1.5 flex items-center gap-2">
-                      <Sparkles size={17} className="text-teal-700" />
+                      <span className="grid h-7 w-7 place-items-center rounded-full bg-teal-50 text-teal-700"><Sparkles size={16} /></span>
                       <h2 className="text-sm font-semibold">Do this now</h2>
                     </div>
                     <div className="grid gap-2">
                       {actionSteps(result).map((step, index) => (
-                        <div key={step} className="flex items-center gap-2 rounded-lg bg-white px-3 py-1.5 text-sm text-slate-700">
+                        <div key={step} className="flex items-center gap-2 rounded-xl bg-white px-3 py-1.5 text-sm text-slate-700 shadow-sm">
                           <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-slate-950 text-[11px] font-bold text-white">{index + 1}</span>
                           <span className="truncate">{step}</span>
                         </div>
@@ -329,22 +374,29 @@ export default function App() {
 function PreviewPanel() {
   return (
     <div className="grid h-full gap-4 lg:grid-cols-[0.95fr_1.05fr]">
-      <div className="rounded-xl bg-slate-950 p-5 text-white">
-        <Radar className="mb-6 text-teal-300" size={38} />
-        <h2 className="text-3xl font-semibold leading-tight">Everything fits on one page.</h2>
-        <p className="mt-3 text-sm leading-6 text-slate-300">
+      <div className="relative overflow-hidden rounded-[1.2rem] bg-slate-950 p-5 text-white shadow-2xl shadow-slate-300">
+        <div className="absolute right-[-4rem] top-[-4rem] h-40 w-40 rounded-full bg-teal-400/15" />
+        <div className="absolute bottom-[-5rem] left-[-3rem] h-44 w-44 rounded-full bg-blue-400/10" />
+        <Radar className="relative mb-6 text-teal-300" size={38} />
+        <h2 className="relative text-3xl font-semibold leading-tight">Everything fits on one beautiful page.</h2>
+        <p className="relative mt-3 text-sm leading-6 text-slate-300">
           The report shows the verdict, score, action, reasons, warnings, and key technical facts without making people scroll.
         </p>
+        <div className="relative mt-5 grid grid-cols-3 gap-2 text-center text-xs font-semibold">
+          <div className="rounded-xl bg-white/10 px-2 py-2">Fast</div>
+          <div className="rounded-xl bg-white/10 px-2 py-2">Clear</div>
+          <div className="rounded-xl bg-white/10 px-2 py-2">Readable</div>
+        </div>
       </div>
       <div className="grid gap-3">
         {[
-          ['Verdict', 'Safe, caution, or high risk'],
-          ['Action', 'Exactly what to do next'],
-          ['Reasons', 'Plain-English warnings'],
-          ['Evidence', 'Only the facts that matter'],
-        ].map(([title, copy]) => (
-          <div key={title} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-            <div className="font-semibold text-slate-900">{title}</div>
+          ['Verdict', 'Safe, caution, or high risk', 'bg-emerald-50 text-emerald-800'],
+          ['Action', 'Exactly what to do next', 'bg-blue-50 text-blue-800'],
+          ['Reasons', 'Plain-English warnings', 'bg-amber-50 text-amber-800'],
+          ['Evidence', 'Only the facts that matter', 'bg-slate-100 text-slate-700'],
+        ].map(([title, copy, tone]) => (
+          <div key={title} className="rounded-[1rem] border border-slate-200 bg-white p-4 shadow-sm">
+            <span className={`rounded-full px-2.5 py-1 text-xs font-bold uppercase tracking-[0.12em] ${tone}`}>{title}</span>
             <div className="mt-1 text-sm text-slate-500">{copy}</div>
           </div>
         ))}
@@ -357,9 +409,16 @@ function LoadingPanel() {
   return (
     <div className="grid h-full place-items-center text-center">
       <div>
-        <Loader2 className="mx-auto animate-spin text-slate-950" size={44} />
+        <div className="mx-auto grid h-20 w-20 place-items-center rounded-2xl bg-slate-950 text-white shadow-xl shadow-slate-300">
+          <Loader2 className="animate-spin" size={38} />
+        </div>
         <h2 className="mt-5 text-2xl font-semibold">Inspecting link</h2>
         <p className="mt-2 max-w-md text-slate-600">Checking the destination, domain records, redirects, forms, TLS, and suspicious URL patterns.</p>
+        <div className="mt-5 grid grid-cols-3 gap-2 text-xs font-semibold text-slate-600">
+          <span className="rounded-full bg-slate-100 px-3 py-2">DNS</span>
+          <span className="rounded-full bg-slate-100 px-3 py-2">TLS</span>
+          <span className="rounded-full bg-slate-100 px-3 py-2">Forms</span>
+        </div>
       </div>
     </div>
   )
@@ -372,8 +431,8 @@ function CompactNotice({ icon, title, text, tone }: { icon: ReactNode; title: st
     danger: 'border-rose-200 bg-rose-50 text-rose-950',
   }[tone]
   return (
-    <div className={`flex items-start gap-3 rounded-xl border p-3 ${styles}`}>
-      <div className="mt-0.5 shrink-0">{icon}</div>
+    <div className={`flex items-start gap-3 rounded-[1rem] border p-3 shadow-sm ${styles}`}>
+      <div className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/75">{icon}</div>
       <div>
         <h2 className="text-sm font-semibold">{title}</h2>
         <p className="mt-1 text-sm leading-5">{text}</p>
@@ -384,9 +443,9 @@ function CompactNotice({ icon, title, text, tone }: { icon: ReactNode; title: st
 
 function FindingsPanel({ findings }: { findings: ScoreEvidence[] }) {
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-3">
+    <section className="rounded-[1rem] border border-slate-200 bg-white p-3 shadow-sm">
       <div className="mb-2 flex items-center gap-2">
-        <AlertTriangle size={17} className="text-amber-700" />
+        <span className="grid h-7 w-7 place-items-center rounded-full bg-amber-50 text-amber-700"><AlertTriangle size={16} /></span>
         <h2 className="text-sm font-semibold">Top findings</h2>
       </div>
       <div className="grid gap-1.5">
@@ -406,7 +465,7 @@ function Finding({ item }: { item: ScoreEvidence }) {
       ? 'border-amber-200 bg-amber-50 text-amber-950'
       : 'border-slate-200 bg-slate-50 text-slate-800'
   return (
-    <div className={`flex items-center justify-between gap-3 rounded-lg border px-3 py-1.5 ${style}`}>
+    <div className={`flex items-center justify-between gap-3 rounded-xl border px-3 py-1.5 shadow-sm ${style}`}>
       <div className="min-w-0">
         <div className="text-[10px] font-bold uppercase tracking-[0.14em] opacity-75">{severity}</div>
         <div className="truncate text-sm font-medium">{item.label}</div>
@@ -421,25 +480,25 @@ function ReasonsPanel({ result }: { result: AnalyzeResponse }) {
   const reasons = result.reasons.slice(0, 2)
   return (
     <section className="grid gap-3 md:grid-cols-2">
-      <div className="rounded-xl border border-slate-200 bg-slate-50 p-2">
+      <div className="rounded-[1rem] border border-slate-200 bg-slate-50/90 p-2 shadow-sm">
         <div className="mb-2 flex items-center gap-2">
-          <Info size={16} className="text-slate-600" />
+          <span className="grid h-7 w-7 place-items-center rounded-full bg-slate-100 text-slate-600"><Info size={15} /></span>
           <h2 className="text-sm font-semibold">Why</h2>
         </div>
         <ul className="space-y-1.5">
           {reasons.map((reason) => (
-            <li key={reason} className="line-clamp-2 rounded-lg bg-white px-3 py-1.5 text-sm text-slate-700">{reason}</li>
+            <li key={reason} className="line-clamp-2 rounded-xl bg-white px-3 py-1.5 text-sm text-slate-700 shadow-sm">{reason}</li>
           ))}
         </ul>
       </div>
-      <div className="rounded-xl border border-slate-200 bg-slate-50 p-2">
+      <div className="rounded-[1rem] border border-slate-200 bg-slate-50/90 p-2 shadow-sm">
         <div className="mb-2 flex items-center gap-2">
-          <BadgeCheck size={16} className="text-teal-700" />
+          <span className="grid h-7 w-7 place-items-center rounded-full bg-teal-50 text-teal-700"><BadgeCheck size={15} /></span>
           <h2 className="text-sm font-semibold">Plain English</h2>
         </div>
         <ul className="space-y-1.5">
           {(factors.length ? factors.slice(0, 2) : ['No major named risk factors triggered.']).map((factor) => (
-            <li key={factor} className="line-clamp-2 rounded-lg bg-white px-3 py-1.5 text-sm text-slate-700">{factor}</li>
+            <li key={factor} className="line-clamp-2 rounded-xl bg-white px-3 py-1.5 text-sm text-slate-700 shadow-sm">{factor}</li>
           ))}
         </ul>
       </div>
@@ -453,9 +512,9 @@ function BottomGrid({ result }: { result: AnalyzeResponse }) {
   const positives = result.positives.slice(0, 1)
   return (
     <section className="grid min-h-0 gap-3 md:grid-cols-[1fr_1fr]">
-      <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+      <div className="rounded-[1rem] border border-slate-200 bg-slate-50/90 p-3 shadow-sm">
         <div className="mb-2 flex items-center gap-2">
-          <Sparkles size={16} className="text-teal-700" />
+          <span className="grid h-7 w-7 place-items-center rounded-full bg-teal-50 text-teal-700"><Sparkles size={15} /></span>
           <h2 className="text-sm font-semibold">Safety signals</h2>
         </div>
         <div className="grid gap-1.5">
@@ -463,9 +522,9 @@ function BottomGrid({ result }: { result: AnalyzeResponse }) {
           <SignalRow icon={<CheckCircle2 size={15} />} label="Good sign" value={positives[0] || 'No positives found.'} tone="positive" />
         </div>
       </div>
-      <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+      <div className="rounded-[1rem] border border-slate-200 bg-slate-50/90 p-3 shadow-sm">
         <div className="mb-2 flex items-center gap-2">
-          <Globe size={16} className="text-slate-600" />
+          <span className="grid h-7 w-7 place-items-center rounded-full bg-slate-100 text-slate-600"><Globe size={15} /></span>
           <h2 className="text-sm font-semibold">Key facts</h2>
         </div>
         <div className="grid gap-2 text-sm">
@@ -481,7 +540,7 @@ function BottomGrid({ result }: { result: AnalyzeResponse }) {
 function SignalRow({ icon, label, value, tone }: { icon: ReactNode; label: string; value: string; tone: 'warning' | 'positive' }) {
   const color = tone === 'warning' ? 'text-amber-800' : 'text-teal-800'
   return (
-    <div className="rounded-lg bg-white px-2.5 py-1 text-sm">
+    <div className="rounded-xl bg-white px-2.5 py-1 text-sm shadow-sm">
       <div className={`flex items-center gap-2 ${color}`}>
         {icon}
         <span className="text-xs font-bold uppercase tracking-[0.12em]">{label}</span>
@@ -493,7 +552,7 @@ function SignalRow({ icon, label, value, tone }: { icon: ReactNode; label: strin
 
 function MiniMetric({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+    <div className="rounded-[1rem] border border-slate-200 bg-slate-50/90 p-2.5 shadow-sm">
       <div className="flex items-center gap-2 text-slate-500">
         {icon}
         <span className="text-[10px] font-bold uppercase tracking-[0.14em]">{label}</span>
@@ -505,7 +564,7 @@ function MiniMetric({ icon, label, value }: { icon: ReactNode; label: string; va
 
 function Fact({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-center justify-between gap-2 rounded-lg bg-white px-2.5 py-1 text-sm">
+    <div className="flex items-center justify-between gap-2 rounded-xl bg-white px-2.5 py-1 text-sm shadow-sm">
       <span className="text-slate-500">{label}</span>
       <span className="truncate text-right font-semibold text-slate-900">{value}</span>
     </div>
