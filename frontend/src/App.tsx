@@ -10,12 +10,12 @@ import {
   Link2,
   Loader2,
   LockKeyhole,
-  Radar,
   Search,
   ShieldCheck,
   ShieldQuestion,
   ShieldX,
   TriangleAlert,
+  X,
 } from 'lucide-react'
 import { analyzeUrl } from './services/api'
 import type { AnalyzeResponse, DomainIntelligence, ScoreEvidence } from './types'
@@ -195,28 +195,29 @@ export default function App() {
           </div>
         </header>
 
-        <section className="grid min-h-0 flex-1 gap-4 py-4 lg:grid-cols-[0.78fr_1.22fr]">
-          <aside className="min-h-0 space-y-3">
-            <div>
-              <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-teal-700">For everyday users</p>
-              <h1 className="text-balance text-3xl font-semibold leading-[0.98] tracking-tight text-slate-950 xl:text-4xl">
+        <section className="grid min-h-0 flex-1 place-items-center py-6">
+          <div className="w-full max-w-2xl">
+            <div className="mb-6 text-center">
+              <p className="mb-3 text-xs font-semibold uppercase tracking-[0.22em] text-teal-700">For everyday users</p>
+              <h1 className="text-balance text-5xl font-semibold leading-[0.95] tracking-tight text-slate-950">
                 Is this website safe?
               </h1>
-              <p className="mt-2 max-w-xl text-sm leading-6 text-slate-600">
+              <p className="mx-auto mt-4 max-w-xl text-lg leading-8 text-slate-600">
                 Paste a website link. We give you a simple score and plain advice.
               </p>
             </div>
 
-            <form onSubmit={submit} className="rounded-2xl border border-slate-200 bg-white/90 p-3 shadow-xl shadow-slate-200/70 backdrop-blur">
-              <div className="flex gap-2">
+            <form onSubmit={submit} className="rounded-[1.5rem] border border-slate-200 bg-white/95 p-5 shadow-2xl shadow-slate-300/70 backdrop-blur">
+              <label className="mb-2 block text-sm font-semibold text-slate-700">Website link</label>
+              <div className="flex gap-3">
                 <label className="relative min-w-0 flex-1">
                   <span className="sr-only">Website link</span>
-                  <Link2 className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+                  <Link2 className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={20} />
                   <input
                     value={url}
                     onChange={(event) => setUrl(event.target.value)}
                     aria-describedby="target-domain"
-                    className="h-12 w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-3 text-sm font-medium outline-none transition placeholder:text-slate-400 focus:border-slate-950 focus:bg-white focus:ring-4 focus:ring-slate-200"
+                    className="h-16 w-full rounded-2xl border border-slate-200 bg-slate-50 pl-12 pr-4 text-lg font-medium outline-none transition placeholder:text-slate-400 focus:border-slate-950 focus:bg-white focus:ring-4 focus:ring-slate-200"
                     placeholder="example.com"
                     inputMode="url"
                     autoComplete="url"
@@ -226,17 +227,17 @@ export default function App() {
                   type="submit"
                   disabled={loading}
                   aria-label={loading ? 'Checking website' : 'Check website'}
-                  className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-slate-950 px-5 text-sm font-semibold text-white shadow-lg shadow-slate-300 transition hover:-translate-y-0.5 hover:bg-slate-800 focus:outline-none focus:ring-4 focus:ring-slate-300 disabled:translate-y-0 disabled:cursor-wait disabled:opacity-70"
+                  className="inline-flex h-16 shrink-0 items-center justify-center gap-2 rounded-2xl bg-slate-950 px-7 text-base font-semibold text-white shadow-lg shadow-slate-300 transition hover:-translate-y-0.5 hover:bg-slate-800 focus:outline-none focus:ring-4 focus:ring-slate-300 disabled:translate-y-0 disabled:cursor-wait disabled:opacity-70"
                 >
-                  {loading ? <Loader2 className="animate-spin" size={18} /> : <Search size={18} />}
-                  Check
+                  {loading ? <Loader2 className="animate-spin" size={20} /> : <Search size={20} />}
+                  {loading ? 'Checking' : 'Check'}
                 </button>
               </div>
-              <div id="target-domain" className="mt-2 flex items-center justify-between gap-2 text-xs font-medium text-slate-500">
+              <div id="target-domain" className="mt-3 flex items-center justify-between gap-2 text-sm font-medium text-slate-500">
                 <span className="truncate">Checking: <span className="font-semibold text-slate-700">{targetDomain}</span></span>
-                <span className="shrink-0 rounded-full bg-teal-50 px-2.5 py-1 text-teal-700">No sign-in needed</span>
+                <span className="shrink-0 rounded-full bg-teal-50 px-3 py-1.5 text-teal-700">No sign-in needed</span>
               </div>
-              <div className="mt-2 grid gap-2 sm:grid-cols-3">
+              <div className="mt-4 grid gap-2 sm:grid-cols-3">
                 {examples.map((example) => (
                   <button
                     key={example.url}
@@ -255,71 +256,42 @@ export default function App() {
             </form>
 
             {error && (
-              <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm font-medium text-rose-800" role="alert">
+              <div className="mt-4 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm font-medium text-rose-800" role="alert">
                 <TriangleAlert size={17} className="mt-0.5 shrink-0" />
                 {error}
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-2">
+            <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
               {checks.map((check) => (
-                <div key={check} className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white/90 px-3 py-1.5 text-sm font-medium text-slate-700 shadow-sm">
+                <div key={check} className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white/80 px-3 py-2 text-sm font-medium text-slate-700 shadow-sm">
                   <CheckCircle2 size={16} className="shrink-0 text-teal-700" />
                   {check}
                 </div>
               ))}
             </div>
-          </aside>
-
-          <section className="min-h-0 rounded-[1.35rem] border border-slate-200 bg-white/92 p-4 shadow-2xl shadow-slate-300/60 backdrop-blur">
-            {!result && !loading && <PreviewPanel />}
-            {loading && <LoadingPanel />}
-            {result && <SimpleResult result={result} />}
-          </section>
+          </div>
         </section>
       </div>
+
+      {result && <ResultModal result={result} onClose={() => setResult(null)} />}
     </main>
   )
 }
 
-function PreviewPanel() {
+function ResultModal({ result, onClose }: { result: AnalyzeResponse; onClose: () => void }) {
   return (
-    <div className="grid h-full gap-4 lg:grid-cols-[0.95fr_1.05fr]">
-      <div className="relative overflow-hidden rounded-[1.2rem] bg-slate-950 p-6 text-white shadow-2xl shadow-slate-300">
-        <div className="absolute right-[-4rem] top-[-4rem] h-40 w-40 rounded-full bg-teal-400/15" />
-        <div className="absolute bottom-[-5rem] left-[-3rem] h-44 w-44 rounded-full bg-blue-400/10" />
-        <Radar className="relative mb-6 text-teal-300" size={38} />
-        <h2 className="relative text-3xl font-semibold leading-tight">A safety answer anyone can understand.</h2>
-        <p className="relative mt-3 text-base leading-7 text-slate-300">
-          The first thing you see is a big score and a clear recommendation. Technical details stay hidden unless you open them.
-        </p>
-      </div>
-      <div className="grid gap-3">
-        {[
-          ['Big score', 'One number from 0 to 100'],
-          ['Plain advice', 'What you should do next'],
-          ['Simple reasons', 'No security jargon'],
-          ['Advanced details', 'Open only if you want more'],
-        ].map(([title, copy]) => (
-          <div key={title} className="rounded-[1rem] border border-slate-200 bg-white p-4 shadow-sm">
-            <div className="font-semibold text-slate-900">{title}</div>
-            <div className="mt-1 text-sm text-slate-500">{copy}</div>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-function LoadingPanel() {
-  return (
-    <div className="grid h-full place-items-center text-center">
-      <div>
-        <div className="mx-auto grid h-20 w-20 place-items-center rounded-2xl bg-slate-950 text-white shadow-xl shadow-slate-300">
-          <Loader2 className="animate-spin" size={38} />
-        </div>
-        <h2 className="mt-5 text-2xl font-semibold">Checking this website</h2>
-        <p className="mt-2 max-w-md text-slate-600">Looking for common scam signs and safety signals.</p>
+    <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/45 p-5 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Website safety result">
+      <div className="relative h-[min(720px,calc(100vh-2rem))] w-full max-w-5xl rounded-[1.5rem] border border-slate-200 bg-white p-4 shadow-2xl shadow-slate-950/30">
+        <button
+          type="button"
+          onClick={onClose}
+          className="absolute right-4 top-4 z-10 grid h-10 w-10 place-items-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-sm transition hover:bg-slate-50 hover:text-slate-950"
+          aria-label="Close result"
+        >
+          <X size={20} />
+        </button>
+        <SimpleResult result={result} />
       </div>
     </div>
   )
