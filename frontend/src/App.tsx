@@ -1,15 +1,12 @@
 import { useMemo, useState } from 'react'
 import type { CSSProperties, FormEvent, ReactNode } from 'react'
 import {
-  AlertTriangle,
-  BadgeCheck,
-  Ban,
   CheckCircle2,
+  ChevronDown,
   Clock,
   ExternalLink,
   Fingerprint,
   Globe,
-  Info,
   Link2,
   Loader2,
   LockKeyhole,
@@ -18,19 +15,18 @@ import {
   ShieldCheck,
   ShieldQuestion,
   ShieldX,
-  Sparkles,
   TriangleAlert,
 } from 'lucide-react'
 import { analyzeUrl } from './services/api'
 import type { AnalyzeResponse, DomainIntelligence, ScoreEvidence } from './types'
 
 const examples = [
-  { label: 'Safe', url: 'https://www.google.com' },
-  { label: 'Business', url: 'https://www.microsoft.com' },
-  { label: 'Risk sample', url: 'http://login-verify-account-security.example.com/update?session=12345' },
+  { label: 'Safe example', url: 'https://www.google.com' },
+  { label: 'Company site', url: 'https://www.microsoft.com' },
+  { label: 'Risky example', url: 'http://login-verify-account-security.example.com/update?session=12345' },
 ]
 
-const checks = ['URL risk', 'Live page', 'Redirects', 'TLS', 'Forms', 'DNS', 'Brand', 'Headers']
+const checks = ['Website address', 'Secure connection', 'Can the site load?', 'Known warning words', 'Redirects', 'Forms', 'Domain records', 'Brand lookalikes']
 
 type VerdictTone = 'safe' | 'caution' | 'danger'
 
@@ -40,25 +36,28 @@ function verdict(score: number) {
       label: 'Looks safe',
       tone: 'safe' as VerdictTone,
       icon: ShieldCheck,
-      action: 'Safe enough to continue, but only share sensitive info if you expected this page.',
-      plain: 'Strong trust signals with no major phishing warnings.',
+      headline: 'This website looks safe.',
+      action: 'You can continue, but only share personal details if you expected to visit this website.',
+      short: 'No major warning signs were found.',
     }
   }
   if (score >= 45) {
     return {
-      label: 'Use caution',
+      label: 'Be careful',
       tone: 'caution' as VerdictTone,
       icon: ShieldQuestion,
-      action: 'Verify the sender and domain before typing passwords, bank details, or codes.',
-      plain: 'Mixed signals. This might be real, but it needs confirmation first.',
+      headline: 'Be careful with this website.',
+      action: 'Do not type passwords, bank details, or codes until you are sure this is the real website.',
+      short: 'Some things look normal, but warning signs were found.',
     }
   }
   return {
-    label: 'High risk',
+    label: 'Do not use',
     tone: 'danger' as VerdictTone,
     icon: ShieldX,
-    action: 'Do not sign in, pay, download files, or share personal information.',
-    plain: 'Multiple phishing-risk signals were found.',
+    headline: 'This website looks risky.',
+    action: 'Close the page. Do not sign in, pay, download anything, or share personal information.',
+    short: 'This link has warning signs often seen in scam websites.',
   }
 }
 
@@ -67,88 +66,24 @@ function toneClasses(tone: VerdictTone) {
     return {
       panel: 'border-emerald-300 bg-gradient-to-br from-emerald-50 to-white text-emerald-950',
       badge: 'bg-emerald-700 text-white',
-      bar: 'bg-emerald-600',
-      glow: 'shadow-emerald-100',
       score: '#059669',
-      subtle: 'text-emerald-700',
+      soft: 'bg-emerald-50 text-emerald-900 border-emerald-200',
     }
   }
   if (tone === 'caution') {
     return {
       panel: 'border-amber-300 bg-gradient-to-br from-amber-50 to-white text-amber-950',
       badge: 'bg-amber-700 text-white',
-      bar: 'bg-amber-500',
-      glow: 'shadow-amber-100',
       score: '#d97706',
-      subtle: 'text-amber-700',
+      soft: 'bg-amber-50 text-amber-950 border-amber-200',
     }
   }
   return {
     panel: 'border-rose-300 bg-gradient-to-br from-rose-50 to-white text-rose-950',
     badge: 'bg-rose-700 text-white',
-    bar: 'bg-rose-600',
-    glow: 'shadow-rose-100',
     score: '#e11d48',
-    subtle: 'text-rose-700',
+    soft: 'bg-rose-50 text-rose-950 border-rose-200',
   }
-}
-
-function valueOf(result: AnalyzeResponse, key: string) {
-  const value = result.inspection[key]
-  if (value === true) return 'Yes'
-  if (value === false) return 'No'
-  if (value === null || value === undefined || value === '') return 'Not found'
-  return String(value)
-}
-
-function domainInfo(result: AnalyzeResponse): DomainIntelligence {
-  const value = result.inspection.domain_intelligence
-  return value && typeof value === 'object' ? value as DomainIntelligence : {}
-}
-
-function riskFactors(result: AnalyzeResponse) {
-  const value = result.inspection.risk_factors
-  return Array.isArray(value) ? value.map(String) : []
-}
-
-function explainRiskFactor(item: string) {
-  const explanations: Record<string, string> = {
-    suspicious_keywords: 'Uses urgent words like login, verify, account, or security.',
-    unreachable: 'The scanner could not load the site.',
-    dns_not_resolving: 'The domain does not point to a public server.',
-    missing_ns_records: 'Nameserver records look missing or unusual.',
-    typosquatting_similarity: 'The domain looks similar to a known brand.',
-    brand_impersonation_domain: 'The domain may imitate another company.',
-    url_shortener: 'A short link hides the real destination.',
-    ip_address_host: 'The link uses a raw IP address.',
-    at_symbol: 'The @ symbol can hide the real destination.',
-    punycode_hostname: 'The domain may use lookalike characters.',
-  }
-  return explanations[item] ?? item.replace(/_/g, ' ')
-}
-
-function actionSteps(result: AnalyzeResponse) {
-  if (result.trust_score >= 75) return ['Check the address bar.', 'Use a password manager.', 'Avoid unexpected downloads.']
-  if (result.trust_score >= 45) return ['Do not enter passwords yet.', 'Open the site manually.', 'Confirm the sender.']
-  return ['Close the page.', 'Do not share any data.', 'Report the message.']
-}
-
-function topFindings(result: AnalyzeResponse) {
-  const evidence = result.score_breakdown.evidence ?? []
-  const warnings = result.warnings.slice(0, 2).map((warning) => ({
-    category: 'warning',
-    label: warning,
-    severity: 'medium',
-    points: 0,
-  }))
-  return [...evidence.slice(0, 3), ...warnings].slice(0, 4)
-}
-
-function yesNo(value: unknown) {
-  if (value === true) return 'Yes'
-  if (value === false) return 'No'
-  if (value === null || value === undefined || value === '') return 'Not found'
-  return String(value)
 }
 
 function normalizeUrl(rawUrl: string) {
@@ -162,24 +97,53 @@ function domainFromUrl(rawUrl: string) {
   try {
     return new URL(rawUrl).hostname.replace(/^www\./, '')
   } catch {
-    return 'Unknown domain'
+    return 'Unknown website'
   }
 }
 
-function grade(score: number) {
-  if (score >= 90) return 'A'
-  if (score >= 75) return 'B'
-  if (score >= 60) return 'C'
-  if (score >= 45) return 'D'
-  return 'F'
+function valueOf(result: AnalyzeResponse, key: string) {
+  const value = result.inspection[key]
+  if (value === true) return 'Yes'
+  if (value === false) return 'No'
+  if (value === null || value === undefined || value === '') return 'Not found'
+  return String(value)
 }
 
-function formatTime(value: string) {
-  try {
-    return new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-  } catch {
-    return 'Now'
-  }
+function yesNo(value: unknown) {
+  if (value === true) return 'Yes'
+  if (value === false) return 'No'
+  if (value === null || value === undefined || value === '') return 'Not found'
+  return String(value)
+}
+
+function domainInfo(result: AnalyzeResponse): DomainIntelligence {
+  const value = result.inspection.domain_intelligence
+  return value && typeof value === 'object' ? value as DomainIntelligence : {}
+}
+
+function explainFinding(item: ScoreEvidence | string) {
+  const label = typeof item === 'string' ? item : item.label
+  const lower = label.toLowerCase()
+  if (lower.includes('https')) return 'The website is not using the safer HTTPS connection.'
+  if (lower.includes('keyword')) return 'The link uses urgent words often found in scam messages.'
+  if (lower.includes('inspect') || lower.includes('reached') || lower.includes('reachable')) return 'The scanner could not fully open the website.'
+  if (lower.includes('dns')) return 'The website address does not point to a normal public website right now.'
+  if (lower.includes('brand')) return 'The address may be trying to look like a known company.'
+  if (lower.includes('form')) return 'The page may ask for sensitive information.'
+  return label
+}
+
+function simpleReasons(result: AnalyzeResponse) {
+  const evidence = result.score_breakdown.evidence ?? []
+  const warnings = result.warnings.slice(0, 2)
+  const combined = [...evidence.map(explainFinding), ...warnings.map(explainFinding)]
+  return Array.from(new Set(combined)).slice(0, 3)
+}
+
+function nextSteps(result: AnalyzeResponse) {
+  if (result.trust_score >= 75) return ['Check the address at the top of your browser.', 'Only continue if this is the website you meant to visit.', 'Be careful with unexpected downloads.']
+  if (result.trust_score >= 45) return ['Do not enter passwords or payment details yet.', 'Open the real company website yourself instead.', 'Ask the sender if they really sent this link.']
+  return ['Close the website.', 'Do not share passwords, card details, or codes.', 'Report or delete the message that sent you here.']
 }
 
 export default function App() {
@@ -188,10 +152,7 @@ export default function App() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
-  const currentVerdict = useMemo(() => verdict(result?.trust_score ?? 0), [result])
   const targetDomain = useMemo(() => domainFromUrl(normalizeUrl(url)), [url])
-  const VerdictIcon = currentVerdict.icon
-  const classes = toneClasses(currentVerdict.tone)
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -200,16 +161,16 @@ export default function App() {
 
     const normalizedUrl = normalizeUrl(url)
     if (!normalizedUrl) {
-      setError('Enter a link to check.')
+      setError('Please enter a website link.')
       return
     }
-    setUrl(normalizedUrl)
 
+    setUrl(normalizedUrl)
     setLoading(true)
     try {
       setResult(await analyzeUrl(normalizedUrl))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'The scan service is not responding.')
+      setError(err instanceof Error ? err.message : 'The scanner is not responding right now.')
     } finally {
       setLoading(false)
     }
@@ -225,42 +186,38 @@ export default function App() {
             </span>
             <div>
               <div className="text-lg font-semibold leading-tight">LinkScope</div>
-              <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">Phishing Checker</div>
+              <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">Simple Website Safety Check</div>
             </div>
           </div>
-          <div className="hidden items-center gap-2 rounded-full border border-slate-200 bg-white/85 px-4 py-2 text-sm font-medium text-slate-700 shadow-sm sm:flex" aria-label="Scanner status">
+          <div className="hidden items-center gap-2 rounded-full border border-slate-200 bg-white/85 px-4 py-2 text-sm font-medium text-slate-700 shadow-sm sm:flex">
             <span className="h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_0_4px_rgba(16,185,129,0.15)]" />
-            <Clock size={16} /> Live scanner online
+            <Clock size={16} /> Scanner online
           </div>
         </header>
 
         <section className="grid min-h-0 flex-1 gap-4 py-4 lg:grid-cols-[0.78fr_1.22fr]">
           <aside className="min-h-0 space-y-3">
             <div>
-              <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-teal-700">One-page trust report</p>
+              <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-teal-700">For everyday users</p>
               <h1 className="text-balance text-3xl font-semibold leading-[0.98] tracking-tight text-slate-950 xl:text-4xl">
-                Scan any link.
+                Is this website safe?
               </h1>
               <p className="mt-2 max-w-xl text-sm leading-6 text-slate-600">
-                Get a clear verdict, trust score, reasons, and next steps on one screen.
+                Paste a website link. We give you a simple score and plain advice.
               </p>
-              <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold text-slate-600">
-                <span className="rounded-full border border-slate-200 bg-white/85 px-3 py-1.5 shadow-sm">8 signal checks</span>
-                <span className="rounded-full border border-slate-200 bg-white/85 px-3 py-1.5 shadow-sm">No form submission</span>
-              </div>
             </div>
 
             <form onSubmit={submit} className="rounded-2xl border border-slate-200 bg-white/90 p-3 shadow-xl shadow-slate-200/70 backdrop-blur">
               <div className="flex gap-2">
                 <label className="relative min-w-0 flex-1">
-                  <span className="sr-only">URL to scan</span>
+                  <span className="sr-only">Website link</span>
                   <Link2 className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
                   <input
                     value={url}
                     onChange={(event) => setUrl(event.target.value)}
                     aria-describedby="target-domain"
                     className="h-12 w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-3 text-sm font-medium outline-none transition placeholder:text-slate-400 focus:border-slate-950 focus:bg-white focus:ring-4 focus:ring-slate-200"
-                    placeholder="https://example.com/login"
+                    placeholder="example.com"
                     inputMode="url"
                     autoComplete="url"
                   />
@@ -268,16 +225,16 @@ export default function App() {
                 <button
                   type="submit"
                   disabled={loading}
-                  aria-label={loading ? 'Scanning link' : 'Scan link'}
+                  aria-label={loading ? 'Checking website' : 'Check website'}
                   className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-slate-950 px-5 text-sm font-semibold text-white shadow-lg shadow-slate-300 transition hover:-translate-y-0.5 hover:bg-slate-800 focus:outline-none focus:ring-4 focus:ring-slate-300 disabled:translate-y-0 disabled:cursor-wait disabled:opacity-70"
                 >
                   {loading ? <Loader2 className="animate-spin" size={18} /> : <Search size={18} />}
-                  Scan
+                  Check
                 </button>
               </div>
               <div id="target-domain" className="mt-2 flex items-center justify-between gap-2 text-xs font-medium text-slate-500">
-                <span className="truncate">Target: <span className="font-semibold text-slate-700">{targetDomain}</span></span>
-                <span className="shrink-0 rounded-full bg-teal-50 px-2.5 py-1 text-teal-700">Safe inspection</span>
+                <span className="truncate">Checking: <span className="font-semibold text-slate-700">{targetDomain}</span></span>
+                <span className="shrink-0 rounded-full bg-teal-50 px-2.5 py-1 text-teal-700">No sign-in needed</span>
               </div>
               <div className="mt-2 grid gap-2 sm:grid-cols-3">
                 {examples.map((example) => (
@@ -314,79 +271,10 @@ export default function App() {
             </div>
           </aside>
 
-          <section className="min-h-0 rounded-[1.35rem] border border-slate-200 bg-white/92 p-3 shadow-2xl shadow-slate-300/60 backdrop-blur">
+          <section className="min-h-0 rounded-[1.35rem] border border-slate-200 bg-white/92 p-4 shadow-2xl shadow-slate-300/60 backdrop-blur">
             {!result && !loading && <PreviewPanel />}
             {loading && <LoadingPanel />}
-            {result && (
-              <div className="grid h-full min-h-0 gap-3 lg:grid-cols-[0.88fr_1.12fr]" aria-live="polite">
-                <div className="min-h-0 space-y-2">
-                  <section className={`rounded-[1.1rem] border p-3 shadow-xl ${classes.glow} ${classes.panel}`}>
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-semibold ${classes.badge}`}>
-                          <VerdictIcon size={17} /> {currentVerdict.label}
-                        </span>
-                        <div className="mt-2 flex items-center gap-3">
-                          <div
-                            className="score-ring grid h-20 w-20 place-items-center rounded-full p-1"
-                            style={{ '--score-value': result.trust_score, '--score-color': classes.score } as CSSProperties}
-                          >
-                            <div className="grid h-full w-full place-items-center rounded-full bg-white">
-                              <span className="text-3xl font-semibold tracking-tight">{result.trust_score}</span>
-                            </div>
-                          </div>
-                          <div>
-                            <div className="text-xs font-bold uppercase tracking-[0.18em]">Trust score</div>
-                            <div className={`mt-1 text-sm font-semibold ${classes.subtle}`}>Grade {grade(result.trust_score)} • {result.confidence} confidence</div>
-                          </div>
-                        </div>
-                      </div>
-                      <div className="rounded-xl border border-white/80 bg-white px-4 py-3 text-right text-slate-900 shadow-sm">
-                        <div className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">Risk</div>
-                        <div className="text-2xl font-semibold">{result.risk_score}</div>
-                      </div>
-                    </div>
-                    <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-white">
-                      <div className={`h-full rounded-full ${classes.bar}`} style={{ width: `${result.trust_score}%` }} />
-                    </div>
-                    <p className="mt-2 text-sm font-semibold leading-5">{currentVerdict.plain}</p>
-                    <div className="mt-2 flex items-center gap-2 text-xs font-semibold text-slate-600">
-                      <span className="truncate rounded-full bg-white/80 px-2.5 py-1">{domainFromUrl(result.final_url || result.url)}</span>
-                      <span className="rounded-full bg-white/80 px-2.5 py-1">{formatTime(result.scanned_at)}</span>
-                    </div>
-                  </section>
-
-                  <CompactNotice icon={<Ban size={18} />} title="Recommended action" text={currentVerdict.action} tone={currentVerdict.tone} />
-
-                  <section className="rounded-[1rem] border border-slate-200 bg-slate-50/90 p-3 shadow-sm">
-                    <div className="mb-1.5 flex items-center gap-2">
-                      <span className="grid h-7 w-7 place-items-center rounded-full bg-teal-50 text-teal-700"><Sparkles size={16} /></span>
-                      <h2 className="text-sm font-semibold">Do this now</h2>
-                    </div>
-                    <div className="grid gap-2">
-                      {actionSteps(result).map((step, index) => (
-                        <div key={step} className="flex items-center gap-2 rounded-xl bg-white px-3 py-1.5 text-sm text-slate-700 shadow-sm">
-                          <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-slate-950 text-[11px] font-bold text-white">{index + 1}</span>
-                          <span className="truncate">{step}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </section>
-
-                  <section className="grid grid-cols-3 gap-2">
-                    <MiniMetric icon={<LockKeyhole size={16} />} label="TLS" value={friendlyTls(valueOf(result, 'tls_valid'))} />
-                    <MiniMetric icon={<Globe size={16} />} label="Loads" value={valueOf(result, 'reachable')} />
-                    <MiniMetric icon={<ExternalLink size={16} />} label="Redirects" value={valueOf(result, 'redirect_count')} />
-                  </section>
-                </div>
-
-                <div className="grid min-h-0 grid-rows-[auto_auto_1fr] gap-2">
-                  <FindingsPanel findings={topFindings(result)} />
-                  <ReasonsPanel result={result} />
-                  <BottomGrid result={result} />
-                </div>
-              </div>
-            )}
+            {result && <SimpleResult result={result} />}
           </section>
         </section>
       </div>
@@ -397,29 +285,24 @@ export default function App() {
 function PreviewPanel() {
   return (
     <div className="grid h-full gap-4 lg:grid-cols-[0.95fr_1.05fr]">
-      <div className="relative overflow-hidden rounded-[1.2rem] bg-slate-950 p-5 text-white shadow-2xl shadow-slate-300">
+      <div className="relative overflow-hidden rounded-[1.2rem] bg-slate-950 p-6 text-white shadow-2xl shadow-slate-300">
         <div className="absolute right-[-4rem] top-[-4rem] h-40 w-40 rounded-full bg-teal-400/15" />
         <div className="absolute bottom-[-5rem] left-[-3rem] h-44 w-44 rounded-full bg-blue-400/10" />
         <Radar className="relative mb-6 text-teal-300" size={38} />
-        <h2 className="relative text-3xl font-semibold leading-tight">Everything fits on one beautiful page.</h2>
-        <p className="relative mt-3 text-sm leading-6 text-slate-300">
-          The report shows the verdict, score, action, reasons, warnings, and key technical facts without making people scroll.
+        <h2 className="relative text-3xl font-semibold leading-tight">A safety answer anyone can understand.</h2>
+        <p className="relative mt-3 text-base leading-7 text-slate-300">
+          The first thing you see is a big score and a clear recommendation. Technical details stay hidden unless you open them.
         </p>
-        <div className="relative mt-5 grid grid-cols-3 gap-2 text-center text-xs font-semibold">
-          <div className="rounded-xl bg-white/10 px-2 py-2">Fast</div>
-          <div className="rounded-xl bg-white/10 px-2 py-2">Clear</div>
-          <div className="rounded-xl bg-white/10 px-2 py-2">Readable</div>
-        </div>
       </div>
       <div className="grid gap-3">
         {[
-          ['Verdict', 'Safe, caution, or high risk', 'bg-emerald-50 text-emerald-800'],
-          ['Action', 'Exactly what to do next', 'bg-blue-50 text-blue-800'],
-          ['Reasons', 'Plain-English warnings', 'bg-amber-50 text-amber-800'],
-          ['Evidence', 'Only the facts that matter', 'bg-slate-100 text-slate-700'],
-        ].map(([title, copy, tone]) => (
+          ['Big score', 'One number from 0 to 100'],
+          ['Plain advice', 'What you should do next'],
+          ['Simple reasons', 'No security jargon'],
+          ['Advanced details', 'Open only if you want more'],
+        ].map(([title, copy]) => (
           <div key={title} className="rounded-[1rem] border border-slate-200 bg-white p-4 shadow-sm">
-            <span className={`rounded-full px-2.5 py-1 text-xs font-bold uppercase tracking-[0.12em] ${tone}`}>{title}</span>
+            <div className="font-semibold text-slate-900">{title}</div>
             <div className="mt-1 text-sm text-slate-500">{copy}</div>
           </div>
         ))}
@@ -435,161 +318,116 @@ function LoadingPanel() {
         <div className="mx-auto grid h-20 w-20 place-items-center rounded-2xl bg-slate-950 text-white shadow-xl shadow-slate-300">
           <Loader2 className="animate-spin" size={38} />
         </div>
-        <h2 className="mt-5 text-2xl font-semibold">Inspecting link</h2>
-        <p className="mt-2 max-w-md text-slate-600">Checking the destination, domain records, redirects, forms, TLS, and suspicious URL patterns.</p>
-        <div className="mt-5 grid grid-cols-3 gap-2 text-xs font-semibold text-slate-600">
-          <span className="rounded-full bg-slate-100 px-3 py-2">DNS</span>
-          <span className="rounded-full bg-slate-100 px-3 py-2">TLS</span>
-          <span className="rounded-full bg-slate-100 px-3 py-2">Forms</span>
-        </div>
+        <h2 className="mt-5 text-2xl font-semibold">Checking this website</h2>
+        <p className="mt-2 max-w-md text-slate-600">Looking for common scam signs and safety signals.</p>
       </div>
     </div>
   )
 }
 
-function CompactNotice({ icon, title, text, tone }: { icon: ReactNode; title: string; text: string; tone: VerdictTone }) {
-  const styles = {
-    safe: 'border-emerald-200 bg-emerald-50 text-emerald-950',
-    caution: 'border-amber-200 bg-amber-50 text-amber-950',
-    danger: 'border-rose-200 bg-rose-50 text-rose-950',
-  }[tone]
-  return (
-    <div className={`flex items-start gap-3 rounded-[1rem] border p-3 shadow-sm ${styles}`}>
-      <div className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/75">{icon}</div>
-      <div>
-        <h2 className="text-sm font-semibold">{title}</h2>
-        <p className="mt-1 text-sm leading-5">{text}</p>
-      </div>
-    </div>
-  )
-}
-
-function FindingsPanel({ findings }: { findings: ScoreEvidence[] }) {
-  return (
-    <section className="rounded-[1rem] border border-slate-200 bg-white p-3 shadow-sm">
-      <div className="mb-2 flex items-center gap-2">
-        <span className="grid h-7 w-7 place-items-center rounded-full bg-amber-50 text-amber-700"><AlertTriangle size={16} /></span>
-        <h2 className="text-sm font-semibold">Top findings</h2>
-      </div>
-      <div className="grid gap-1.5">
-        {findings.map((item) => (
-          <Finding key={`${item.category}-${item.label}`} item={item} />
-        ))}
-      </div>
-    </section>
-  )
-}
-
-function Finding({ item }: { item: ScoreEvidence }) {
-  const severity = item.severity === 'critical' ? 'High' : item.severity === 'medium' ? 'Medium' : 'Low'
-  const style = item.severity === 'critical'
-    ? 'border-rose-200 bg-rose-50 text-rose-950'
-    : item.severity === 'medium'
-      ? 'border-amber-200 bg-amber-50 text-amber-950'
-      : 'border-slate-200 bg-slate-50 text-slate-800'
-  return (
-    <div className={`flex items-center justify-between gap-3 rounded-xl border px-3 py-1.5 shadow-sm ${style}`}>
-      <div className="min-w-0">
-        <div className="text-[10px] font-bold uppercase tracking-[0.14em] opacity-75">{severity}</div>
-        <div className="truncate text-sm font-medium">{item.label}</div>
-      </div>
-      {item.points > 0 && <div className="shrink-0 text-xs font-bold">+{item.points.toFixed(0)}</div>}
-    </div>
-  )
-}
-
-function ReasonsPanel({ result }: { result: AnalyzeResponse }) {
-  const factors = riskFactors(result).slice(0, 3).map(explainRiskFactor)
-  const reasons = result.reasons.slice(0, 2)
-  return (
-    <section className="grid gap-3 md:grid-cols-2">
-      <div className="rounded-[1rem] border border-slate-200 bg-slate-50/90 p-2 shadow-sm">
-        <div className="mb-2 flex items-center gap-2">
-          <span className="grid h-7 w-7 place-items-center rounded-full bg-slate-100 text-slate-600"><Info size={15} /></span>
-          <h2 className="text-sm font-semibold">Why</h2>
-        </div>
-        <ul className="space-y-1.5">
-          {reasons.map((reason) => (
-            <li key={reason} className="line-clamp-2 rounded-xl bg-white px-3 py-1.5 text-sm text-slate-700 shadow-sm">{reason}</li>
-          ))}
-        </ul>
-      </div>
-      <div className="rounded-[1rem] border border-slate-200 bg-slate-50/90 p-2 shadow-sm">
-        <div className="mb-2 flex items-center gap-2">
-          <span className="grid h-7 w-7 place-items-center rounded-full bg-teal-50 text-teal-700"><BadgeCheck size={15} /></span>
-          <h2 className="text-sm font-semibold">Plain English</h2>
-        </div>
-        <ul className="space-y-1.5">
-          {(factors.length ? factors.slice(0, 2) : ['No major named risk factors triggered.']).map((factor) => (
-            <li key={factor} className="line-clamp-2 rounded-xl bg-white px-3 py-1.5 text-sm text-slate-700 shadow-sm">{factor}</li>
-          ))}
-        </ul>
-      </div>
-    </section>
-  )
-}
-
-function BottomGrid({ result }: { result: AnalyzeResponse }) {
+function SimpleResult({ result }: { result: AnalyzeResponse }) {
+  const currentVerdict = verdict(result.trust_score)
+  const classes = toneClasses(currentVerdict.tone)
+  const VerdictIcon = currentVerdict.icon
+  const reasons = simpleReasons(result)
   const domain = domainInfo(result)
-  const warnings = result.warnings.slice(0, 1)
-  const positives = result.positives.slice(0, 1)
-  return (
-    <section className="grid min-h-0 gap-3 md:grid-cols-[1fr_1fr]">
-      <div className="rounded-[1rem] border border-slate-200 bg-slate-50/90 p-3 shadow-sm">
-        <div className="mb-2 flex items-center gap-2">
-          <span className="grid h-7 w-7 place-items-center rounded-full bg-teal-50 text-teal-700"><Sparkles size={15} /></span>
-          <h2 className="text-sm font-semibold">Safety signals</h2>
-        </div>
-        <div className="grid gap-1.5">
-          <SignalRow icon={<TriangleAlert size={15} />} label="Warning" value={warnings[0] || 'No major warnings.'} tone="warning" />
-          <SignalRow icon={<CheckCircle2 size={15} />} label="Good sign" value={positives[0] || 'No positives found.'} tone="positive" />
-        </div>
-      </div>
-      <div className="rounded-[1rem] border border-slate-200 bg-slate-50/90 p-3 shadow-sm">
-        <div className="mb-2 flex items-center gap-2">
-          <span className="grid h-7 w-7 place-items-center rounded-full bg-slate-100 text-slate-600"><Globe size={15} /></span>
-          <h2 className="text-sm font-semibold">Key facts</h2>
-        </div>
-        <div className="grid gap-2 text-sm">
-          <Fact label="Domain" value={domain.registrable_domain || 'Not found'} />
-          <Fact label="DNS" value={yesNo(domain.dns_resolves)} />
-          <Fact label="SPF" value={yesNo(domain.has_spf)} />
-        </div>
-      </div>
-    </section>
-  )
-}
 
-function SignalRow({ icon, label, value, tone }: { icon: ReactNode; label: string; value: string; tone: 'warning' | 'positive' }) {
-  const color = tone === 'warning' ? 'text-amber-800' : 'text-teal-800'
   return (
-    <div className="rounded-xl bg-white px-2.5 py-1 text-sm shadow-sm">
-      <div className={`flex items-center gap-2 ${color}`}>
-        {icon}
-        <span className="text-xs font-bold uppercase tracking-[0.12em]">{label}</span>
-      </div>
-      <div className="mt-0.5 truncate text-slate-700">{value}</div>
+    <div className="grid h-full min-h-0 gap-4 lg:grid-cols-[1fr_0.92fr]" aria-live="polite">
+      <section className={`flex min-h-0 flex-col justify-between rounded-[1.25rem] border p-4 shadow-xl ${classes.panel}`}>
+        <div>
+          <div className="flex items-center justify-between gap-4">
+            <span className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-base font-semibold ${classes.badge}`}>
+              <VerdictIcon size={20} /> {currentVerdict.label}
+            </span>
+            <span className="rounded-full bg-white/80 px-3 py-1.5 text-sm font-semibold text-slate-700">
+              {domainFromUrl(result.final_url || result.url)}
+            </span>
+          </div>
+
+          <div className="mt-4 flex items-center gap-5">
+            <div
+              className="score-ring grid h-32 w-32 shrink-0 place-items-center rounded-full p-2"
+              style={{ '--score-value': result.trust_score, '--score-color': classes.score } as CSSProperties}
+            >
+              <div className="grid h-full w-full place-items-center rounded-full bg-white shadow-inner">
+                <div className="text-center">
+                  <div className="text-5xl font-semibold tracking-tight">{result.trust_score}</div>
+                  <div className="text-xs font-bold uppercase tracking-[0.16em] text-slate-500">Trust</div>
+                </div>
+              </div>
+            </div>
+            <div>
+              <h2 className="text-balance text-3xl font-semibold leading-tight">{currentVerdict.headline}</h2>
+              <p className="mt-2 text-base leading-7">{currentVerdict.short}</p>
+            </div>
+          </div>
+        </div>
+
+        <div className={`mt-4 rounded-[1rem] border p-4 ${classes.soft}`}>
+          <div className="text-sm font-bold uppercase tracking-[0.14em]">What to do</div>
+          <p className="mt-2 text-base font-semibold leading-7">{currentVerdict.action}</p>
+        </div>
+
+        <AdvancedDetails result={result} domain={domain} compact />
+      </section>
+
+      <section className="grid min-h-0 gap-3">
+        <div className="rounded-[1.1rem] border border-slate-200 bg-white p-4 shadow-sm">
+          <h2 className="text-xl font-semibold">Why we say this</h2>
+          <div className="mt-3 grid gap-2">
+            {(reasons.length ? reasons.slice(0, 2) : ['No major warning signs were found.']).map((reason) => (
+              <div key={reason} className="flex items-start gap-3 rounded-xl bg-slate-50 p-3 text-base leading-6 text-slate-800">
+                <CheckCircle2 size={19} className="mt-0.5 shrink-0 text-teal-700" />
+                <span>{reason}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="rounded-[1.1rem] border border-slate-200 bg-slate-50 p-4 shadow-sm">
+          <h2 className="text-xl font-semibold">Your next steps</h2>
+          <ol className="mt-3 grid gap-2">
+            {nextSteps(result).slice(0, 2).map((step, index) => (
+              <li key={step} className="flex items-center gap-3 rounded-xl bg-white p-3 text-base text-slate-800 shadow-sm">
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-slate-950 text-sm font-bold text-white">{index + 1}</span>
+                <span>{step}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
     </div>
   )
 }
 
-function MiniMetric({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
+function AdvancedDetails({ result, domain, compact = false }: { result: AnalyzeResponse; domain: DomainIntelligence; compact?: boolean }) {
   return (
-    <div className="rounded-[1rem] border border-slate-200 bg-slate-50/90 p-2.5 shadow-sm">
-      <div className="flex items-center gap-2 text-slate-500">
-        {icon}
-        <span className="text-[10px] font-bold uppercase tracking-[0.14em]">{label}</span>
+    <details className={`group mt-3 rounded-[1.1rem] border border-slate-200 bg-white shadow-sm ${compact ? 'p-3' : 'p-4'}`}>
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-base font-semibold text-slate-950">
+        Advanced details
+        <ChevronDown className="transition group-open:rotate-180" size={20} />
+      </summary>
+      <div className="mt-3 grid gap-2 text-sm md:grid-cols-2">
+        <AdvancedFact icon={<LockKeyhole size={16} />} label="Secure connection" value={friendlyTls(valueOf(result, 'tls_valid'))} />
+        <AdvancedFact icon={<Globe size={16} />} label="Website loads" value={valueOf(result, 'reachable')} />
+        <AdvancedFact icon={<ExternalLink size={16} />} label="Redirects" value={valueOf(result, 'redirect_count')} />
+        <AdvancedFact icon={<Globe size={16} />} label="Domain" value={domain.registrable_domain || 'Not found'} />
+        <AdvancedFact icon={<Globe size={16} />} label="DNS works" value={yesNo(domain.dns_resolves)} />
+        <AdvancedFact icon={<Globe size={16} />} label="Email protection" value={`SPF: ${yesNo(domain.has_spf)} / DMARC: ${yesNo(domain.has_dmarc)}`} />
       </div>
-      <div className="mt-1 truncate text-sm font-semibold text-slate-950">{value}</div>
-    </div>
+    </details>
   )
 }
 
-function Fact({ label, value }: { label: string; value: string }) {
+function AdvancedFact({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
   return (
-    <div className="flex items-center justify-between gap-2 rounded-xl bg-white px-2.5 py-1 text-sm shadow-sm">
-      <span className="text-slate-500">{label}</span>
-      <span className="truncate text-right font-semibold text-slate-900">{value}</span>
+    <div className="rounded-xl bg-slate-50 p-3">
+      <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.12em] text-slate-500">
+        {icon}
+        {label}
+      </div>
+      <div className="mt-1 break-words text-base font-semibold text-slate-900">{value}</div>
     </div>
   )
 }
