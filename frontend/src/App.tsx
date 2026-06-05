@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { CSSProperties, FormEvent, ReactNode } from 'react'
 import {
   CheckCircle2,
@@ -146,6 +146,12 @@ function nextSteps(result: AnalyzeResponse) {
   return ['Close the website.', 'Do not share passwords, card details, or codes.', 'Report or delete the message that sent you here.']
 }
 
+function confidenceLabel(result: AnalyzeResponse) {
+  if (result.confidence === 'High') return 'Strong answer'
+  if (result.confidence === 'Medium') return 'Good first check'
+  return 'Limited signal'
+}
+
 export default function App() {
   const [url, setUrl] = useState(examples[0].url)
   const [result, setResult] = useState<AnalyzeResponse | null>(null)
@@ -207,9 +213,9 @@ export default function App() {
               </p>
             </div>
 
-            <form onSubmit={submit} className="rounded-[1.5rem] border border-slate-200 bg-white/95 p-5 shadow-2xl shadow-slate-300/70 backdrop-blur">
+            <form onSubmit={submit} className="rounded-[1.5rem] border border-slate-200 bg-white/95 p-5 shadow-2xl shadow-slate-300/70 backdrop-blur" aria-busy={loading}>
               <label className="mb-2 block text-sm font-semibold text-slate-700">Website link</label>
-              <div className="flex gap-3">
+              <div className="flex flex-col gap-3 sm:flex-row">
                 <label className="relative min-w-0 flex-1">
                   <span className="sr-only">Website link</span>
                   <Link2 className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={20} />
@@ -227,13 +233,13 @@ export default function App() {
                   type="submit"
                   disabled={loading}
                   aria-label={loading ? 'Checking website' : 'Check website'}
-                  className="inline-flex h-16 shrink-0 items-center justify-center gap-2 rounded-2xl bg-slate-950 px-7 text-base font-semibold text-white shadow-lg shadow-slate-300 transition hover:-translate-y-0.5 hover:bg-slate-800 focus:outline-none focus:ring-4 focus:ring-slate-300 disabled:translate-y-0 disabled:cursor-wait disabled:opacity-70"
+                  className="inline-flex h-16 shrink-0 items-center justify-center gap-2 rounded-2xl bg-slate-950 px-7 text-base font-semibold text-white shadow-lg shadow-slate-300 transition hover:-translate-y-0.5 hover:bg-slate-800 focus:outline-none focus:ring-4 focus:ring-slate-300 disabled:translate-y-0 disabled:cursor-wait disabled:opacity-70 sm:w-auto"
                 >
                   {loading ? <Loader2 className="animate-spin" size={20} /> : <Search size={20} />}
                   {loading ? 'Checking' : 'Check'}
                 </button>
               </div>
-              <div id="target-domain" className="mt-3 flex items-center justify-between gap-2 text-sm font-medium text-slate-500">
+              <div id="target-domain" className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm font-medium text-slate-500">
                 <span className="truncate">Checking: <span className="font-semibold text-slate-700">{targetDomain}</span></span>
                 <span className="shrink-0 rounded-full bg-teal-50 px-3 py-1.5 text-teal-700">No sign-in needed</span>
               </div>
@@ -242,10 +248,13 @@ export default function App() {
                   <button
                     key={example.url}
                     type="button"
-                    onClick={() => setUrl(example.url)}
+                    onClick={() => {
+                      setUrl(example.url)
+                      setError('')
+                    }}
                     aria-pressed={url === example.url}
                     className={`min-w-0 rounded-xl border px-2 py-2 text-left transition hover:-translate-y-0.5 hover:border-slate-300 hover:bg-white hover:shadow-sm ${
-                      url === example.url ? 'border-slate-950 bg-white shadow-sm' : 'border-slate-200 bg-slate-50'
+                      normalizeUrl(url) === example.url ? 'border-slate-950 bg-white shadow-sm ring-2 ring-slate-200' : 'border-slate-200 bg-slate-50'
                     }`}
                   >
                     <span className="block text-[10px] font-bold uppercase tracking-[0.13em] text-slate-500">{example.label}</span>
@@ -262,9 +271,9 @@ export default function App() {
               </div>
             )}
 
-            <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Checks included">
               {checks.map((check) => (
-                <div key={check} className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white/80 px-3 py-2 text-sm font-medium text-slate-700 shadow-sm">
+                <div key={check} className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white/80 px-3 py-2 text-center text-sm font-medium leading-5 text-slate-700 shadow-sm">
                   <CheckCircle2 size={16} className="shrink-0 text-teal-700" />
                   {check}
                 </div>
@@ -280,9 +289,29 @@ export default function App() {
 }
 
 function ResultModal({ result, onClose }: { result: AnalyzeResponse; onClose: () => void }) {
+  useEffect(() => {
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') onClose()
+    }
+
+    window.addEventListener('keydown', closeOnEscape)
+    return () => window.removeEventListener('keydown', closeOnEscape)
+  }, [onClose])
+
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/45 p-5 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Website safety result">
-      <div className="relative h-[min(720px,calc(100vh-2rem))] w-full max-w-5xl rounded-[1.5rem] border border-slate-200 bg-white p-4 shadow-2xl shadow-slate-950/30">
+    <div
+      className="fixed inset-0 z-50 grid place-items-center bg-slate-950/45 p-5 backdrop-blur-sm"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose()
+      }}
+    >
+      <div
+        className="relative flex max-h-[calc(100vh-2rem)] w-full max-w-5xl flex-col overflow-hidden rounded-[1.5rem] border border-slate-200 bg-white p-4 shadow-2xl shadow-slate-950/30 lg:h-[min(720px,calc(100vh-2rem))]"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="result-title"
+        onMouseDown={(event) => event.stopPropagation()}
+      >
         <button
           type="button"
           onClick={onClose}
@@ -303,33 +332,35 @@ function SimpleResult({ result }: { result: AnalyzeResponse }) {
   const VerdictIcon = currentVerdict.icon
   const reasons = simpleReasons(result)
   const domain = domainInfo(result)
+  const inspectedDomain = domainFromUrl(result.final_url || result.url)
 
   return (
-    <div className="grid h-full min-h-0 gap-4 lg:grid-cols-[1fr_0.92fr]" aria-live="polite">
+    <div className="grid h-full min-h-0 gap-4 overflow-auto pr-1 lg:grid-cols-[1fr_0.92fr] lg:overflow-hidden lg:pr-0" aria-live="polite">
       <section className={`flex min-h-0 flex-col justify-between rounded-[1.25rem] border p-4 shadow-xl ${classes.panel}`}>
         <div>
-          <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <span className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-base font-semibold ${classes.badge}`}>
               <VerdictIcon size={20} /> {currentVerdict.label}
             </span>
-            <span className="rounded-full bg-white/80 px-3 py-1.5 text-sm font-semibold text-slate-700">
-              {domainFromUrl(result.final_url || result.url)}
+            <span className="max-w-[52%] truncate rounded-full bg-white/85 px-3 py-1.5 text-sm font-semibold text-slate-700 ring-1 ring-slate-200/70">
+              {inspectedDomain}
             </span>
           </div>
 
-          <div className="mt-4 flex items-center gap-5">
+          <div className="mt-4 flex flex-col items-center gap-5 text-center sm:flex-row sm:text-left">
             <div
-              className="score-ring grid h-32 w-32 shrink-0 place-items-center rounded-full p-2"
+              className="score-ring grid h-36 w-36 shrink-0 place-items-center rounded-full p-2 shadow-lg shadow-black/5"
               style={{ '--score-value': result.trust_score, '--score-color': classes.score } as CSSProperties}
             >
               <div className="grid h-full w-full place-items-center rounded-full bg-white shadow-inner">
                 <div className="text-center">
                   <div className="text-5xl font-semibold tracking-tight">{result.trust_score}</div>
-                  <div className="text-xs font-bold uppercase tracking-[0.16em] text-slate-500">Trust</div>
+                  <div className="text-xs font-bold uppercase tracking-[0.16em] text-slate-500">out of 100</div>
                 </div>
               </div>
             </div>
             <div>
+              <div id="result-title" className="mb-2 text-sm font-bold uppercase tracking-[0.14em] text-slate-500">{confidenceLabel(result)}</div>
               <h2 className="text-balance text-3xl font-semibold leading-tight">{currentVerdict.headline}</h2>
               <p className="mt-2 text-base leading-7">{currentVerdict.short}</p>
             </div>
@@ -344,11 +375,11 @@ function SimpleResult({ result }: { result: AnalyzeResponse }) {
         <AdvancedDetails result={result} domain={domain} compact />
       </section>
 
-      <section className="grid min-h-0 gap-3">
+      <section className="grid min-h-0 gap-3 lg:grid-rows-[1fr_auto]">
         <div className="rounded-[1.1rem] border border-slate-200 bg-white p-4 shadow-sm">
           <h2 className="text-xl font-semibold">Why we say this</h2>
           <div className="mt-3 grid gap-2">
-            {(reasons.length ? reasons.slice(0, 2) : ['No major warning signs were found.']).map((reason) => (
+            {(reasons.length ? reasons.slice(0, 3) : ['No major warning signs were found.']).map((reason) => (
               <div key={reason} className="flex items-start gap-3 rounded-xl bg-slate-50 p-3 text-base leading-6 text-slate-800">
                 <CheckCircle2 size={19} className="mt-0.5 shrink-0 text-teal-700" />
                 <span>{reason}</span>
@@ -360,7 +391,7 @@ function SimpleResult({ result }: { result: AnalyzeResponse }) {
         <div className="rounded-[1.1rem] border border-slate-200 bg-slate-50 p-4 shadow-sm">
           <h2 className="text-xl font-semibold">Your next steps</h2>
           <ol className="mt-3 grid gap-2">
-            {nextSteps(result).slice(0, 2).map((step, index) => (
+            {nextSteps(result).map((step, index) => (
               <li key={step} className="flex items-center gap-3 rounded-xl bg-white p-3 text-base text-slate-800 shadow-sm">
                 <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-slate-950 text-sm font-bold text-white">{index + 1}</span>
                 <span>{step}</span>

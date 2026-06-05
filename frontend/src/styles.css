@@ -15,8 +15,6 @@ body {
   margin: 0;
   min-width: 320px;
   background:
-    radial-gradient(circle at 12% 16%, rgba(20, 184, 166, 0.13), transparent 28%),
-    radial-gradient(circle at 84% 20%, rgba(59, 130, 246, 0.1), transparent 30%),
     linear-gradient(135deg, #f8fbff 0%, #eef4f8 48%, #f7fafc 100%);
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
@@ -42,6 +40,21 @@ input:focus-visible {
 ::selection {
   background: #0f766e;
   color: white;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background-clip: content-box;
 }
 
 .text-balance {
