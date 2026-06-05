@@ -356,8 +356,8 @@ function SimpleResult({ result }: { result: AnalyzeResponse }) {
 
   return (
     <div className="grid h-full min-h-0 gap-3 overflow-auto pr-1 sm:gap-4 lg:grid-cols-[1fr_0.92fr] lg:overflow-hidden lg:pr-0" aria-live="polite">
-      <section className={`flex min-h-0 flex-col justify-between rounded-[1.15rem] border p-4 shadow-xl sm:rounded-[1.25rem] lg:p-5 ${classes.panel}`}>
-        <div>
+      <section className={`flex min-h-0 flex-col rounded-[1.15rem] border p-4 shadow-xl sm:rounded-[1.25rem] lg:p-5 ${classes.panel}`}>
+        <div className="shrink-0">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold sm:text-base ${classes.badge}`}>
               <VerdictIcon size={20} /> {currentVerdict.label}
@@ -367,7 +367,7 @@ function SimpleResult({ result }: { result: AnalyzeResponse }) {
             </span>
           </div>
 
-          <div className="mt-4 flex flex-col items-center gap-4 text-center sm:flex-row sm:gap-5 sm:text-left">
+          <div className="mt-4 flex flex-col items-center gap-4 text-center sm:flex-row sm:items-start sm:gap-5 sm:text-left">
             <div
               className="score-ring grid h-32 w-32 shrink-0 place-items-center rounded-full p-2 shadow-lg shadow-black/5 sm:h-36 sm:w-36 lg:h-40 lg:w-40"
               style={{ '--score-value': result.trust_score, '--score-color': classes.score } as CSSProperties}
@@ -387,12 +387,14 @@ function SimpleResult({ result }: { result: AnalyzeResponse }) {
           </div>
         </div>
 
-        <div className={`mt-4 rounded-[1rem] border p-3 sm:p-4 ${classes.soft}`}>
+        <div className={`mt-4 shrink-0 rounded-[1rem] border p-3 sm:p-4 lg:mt-5 ${classes.soft}`}>
           <div className="text-xs font-bold uppercase tracking-[0.14em] sm:text-sm">What to do</div>
           <p className="mt-2 text-sm font-semibold leading-6 sm:text-base sm:leading-7">{currentVerdict.action}</p>
         </div>
 
-        <AdvancedDetails result={result} domain={domain} compact />
+        <div className="mt-auto shrink-0 pt-3">
+          <AdvancedDetails result={result} domain={domain} compact />
+        </div>
       </section>
 
       <section className="grid min-h-0 gap-3 lg:grid-rows-[1fr_auto]">
