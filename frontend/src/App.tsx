@@ -151,6 +151,13 @@ function yesNo(value: unknown) {
   return String(value)
 }
 
+function normalizeUrl(rawUrl: string) {
+  const trimmed = rawUrl.trim()
+  if (!trimmed) return ''
+  if (/^https?:\/\//i.test(trimmed)) return trimmed
+  return `https://${trimmed}`
+}
+
 function domainFromUrl(rawUrl: string) {
   try {
     return new URL(rawUrl).hostname.replace(/^www\./, '')
@@ -182,6 +189,7 @@ export default function App() {
   const [error, setError] = useState('')
 
   const currentVerdict = useMemo(() => verdict(result?.trust_score ?? 0), [result])
+  const targetDomain = useMemo(() => domainFromUrl(normalizeUrl(url)), [url])
   const VerdictIcon = currentVerdict.icon
   const classes = toneClasses(currentVerdict.tone)
 
@@ -190,14 +198,16 @@ export default function App() {
     setError('')
     setResult(null)
 
-    if (!url.trim()) {
+    const normalizedUrl = normalizeUrl(url)
+    if (!normalizedUrl) {
       setError('Enter a link to check.')
       return
     }
+    setUrl(normalizedUrl)
 
     setLoading(true)
     try {
-      setResult(await analyzeUrl(url.trim()))
+      setResult(await analyzeUrl(normalizedUrl))
     } catch (err) {
       setError(err instanceof Error ? err.message : 'The scan service is not responding.')
     } finally {
@@ -218,7 +228,7 @@ export default function App() {
               <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">Phishing Checker</div>
             </div>
           </div>
-          <div className="hidden items-center gap-2 rounded-full border border-slate-200 bg-white/85 px-4 py-2 text-sm font-medium text-slate-700 shadow-sm sm:flex">
+          <div className="hidden items-center gap-2 rounded-full border border-slate-200 bg-white/85 px-4 py-2 text-sm font-medium text-slate-700 shadow-sm sm:flex" aria-label="Scanner status">
             <span className="h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_0_4px_rgba(16,185,129,0.15)]" />
             <Clock size={16} /> Live scanner online
           </div>
@@ -234,6 +244,10 @@ export default function App() {
               <p className="mt-2 max-w-xl text-sm leading-6 text-slate-600">
                 Get a clear verdict, trust score, reasons, and next steps on one screen.
               </p>
+              <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold text-slate-600">
+                <span className="rounded-full border border-slate-200 bg-white/85 px-3 py-1.5 shadow-sm">8 signal checks</span>
+                <span className="rounded-full border border-slate-200 bg-white/85 px-3 py-1.5 shadow-sm">No form submission</span>
+              </div>
             </div>
 
             <form onSubmit={submit} className="rounded-2xl border border-slate-200 bg-white/90 p-3 shadow-xl shadow-slate-200/70 backdrop-blur">
@@ -244,6 +258,7 @@ export default function App() {
                   <input
                     value={url}
                     onChange={(event) => setUrl(event.target.value)}
+                    aria-describedby="target-domain"
                     className="h-12 w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-3 text-sm font-medium outline-none transition placeholder:text-slate-400 focus:border-slate-950 focus:bg-white focus:ring-4 focus:ring-slate-200"
                     placeholder="https://example.com/login"
                     inputMode="url"
@@ -253,11 +268,16 @@ export default function App() {
                 <button
                   type="submit"
                   disabled={loading}
+                  aria-label={loading ? 'Scanning link' : 'Scan link'}
                   className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-slate-950 px-5 text-sm font-semibold text-white shadow-lg shadow-slate-300 transition hover:-translate-y-0.5 hover:bg-slate-800 focus:outline-none focus:ring-4 focus:ring-slate-300 disabled:translate-y-0 disabled:cursor-wait disabled:opacity-70"
                 >
                   {loading ? <Loader2 className="animate-spin" size={18} /> : <Search size={18} />}
                   Scan
                 </button>
+              </div>
+              <div id="target-domain" className="mt-2 flex items-center justify-between gap-2 text-xs font-medium text-slate-500">
+                <span className="truncate">Target: <span className="font-semibold text-slate-700">{targetDomain}</span></span>
+                <span className="shrink-0 rounded-full bg-teal-50 px-2.5 py-1 text-teal-700">Safe inspection</span>
               </div>
               <div className="mt-2 grid gap-2 sm:grid-cols-3">
                 {examples.map((example) => (
@@ -265,7 +285,10 @@ export default function App() {
                     key={example.url}
                     type="button"
                     onClick={() => setUrl(example.url)}
-                  className="min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-2 py-2 text-left transition hover:-translate-y-0.5 hover:border-slate-300 hover:bg-white hover:shadow-sm"
+                    aria-pressed={url === example.url}
+                    className={`min-w-0 rounded-xl border px-2 py-2 text-left transition hover:-translate-y-0.5 hover:border-slate-300 hover:bg-white hover:shadow-sm ${
+                      url === example.url ? 'border-slate-950 bg-white shadow-sm' : 'border-slate-200 bg-slate-50'
+                    }`}
                   >
                     <span className="block text-[10px] font-bold uppercase tracking-[0.13em] text-slate-500">{example.label}</span>
                     <span className="mt-1 block truncate text-xs font-medium text-slate-700">{example.url}</span>
@@ -275,7 +298,7 @@ export default function App() {
             </form>
 
             {error && (
-              <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm font-medium text-rose-800">
+              <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm font-medium text-rose-800" role="alert">
                 <TriangleAlert size={17} className="mt-0.5 shrink-0" />
                 {error}
               </div>
@@ -295,7 +318,7 @@ export default function App() {
             {!result && !loading && <PreviewPanel />}
             {loading && <LoadingPanel />}
             {result && (
-              <div className="grid h-full min-h-0 gap-3 lg:grid-cols-[0.88fr_1.12fr]">
+              <div className="grid h-full min-h-0 gap-3 lg:grid-cols-[0.88fr_1.12fr]" aria-live="polite">
                 <div className="min-h-0 space-y-2">
                   <section className={`rounded-[1.1rem] border p-3 shadow-xl ${classes.glow} ${classes.panel}`}>
                     <div className="flex items-start justify-between gap-3">
