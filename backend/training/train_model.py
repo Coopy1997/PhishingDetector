@@ -64,6 +64,22 @@ def train(dataset_path: Path) -> None:
     joblib.dump(best_model, models_dir / "phishing_url_model.joblib")
     (models_dir / "feature_names.json").write_text(json.dumps(FEATURE_NAMES, indent=2), encoding="utf-8")
 
+    logistic_model = candidates["Logistic Regression"]
+    scaler = logistic_model.named_steps["scaler"]
+    classifier = logistic_model.named_steps["model"]
+    model_payload = {
+        "model_source": "URL logistic model",
+        "feature_names": FEATURE_NAMES,
+        "mean": {name: float(value) for name, value in zip(FEATURE_NAMES, scaler.mean_)},
+        "scale": {name: float(value) for name, value in zip(FEATURE_NAMES, scaler.scale_)},
+        "coefficients": {name: float(value) for name, value in zip(FEATURE_NAMES, classifier.coef_[0])},
+        "intercept": float(classifier.intercept_[0]),
+        "training_rows": int(len(labels)),
+        "selected_sklearn_model": best_name,
+        "metrics": results,
+    }
+    (models_dir / "phishing_url_model.json").write_text(json.dumps(model_payload, indent=2), encoding="utf-8")
+
     print("\nURL-only phishing model training report")
     print("=" * 44)
     for result in results:
@@ -73,6 +89,7 @@ def train(dataset_path: Path) -> None:
         )
     print(f"\nSelected model: {best_name} (F1={best_f1:.4f})")
     print(f"Saved model to {models_dir / 'phishing_url_model.joblib'}")
+    print(f"Saved portable model to {models_dir / 'phishing_url_model.json'}")
 
 
 if __name__ == "__main__":

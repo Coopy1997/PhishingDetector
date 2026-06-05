@@ -107,10 +107,10 @@ def calculate_score(
     if "rdap_unavailable" in domain.risk_factors and not domain.dns_resolves:
         add(Evidence("domain", "Registration data unavailable", "low", 3))
 
-    if model_source == "ML model":
-        add(Evidence("model", "ML model phishing probability", "medium", model_probability * 18))
-    else:
+    if model_source == "fallback heuristic":
         add(Evidence("model", "Heuristic model probability", "low", model_probability * 8))
+    else:
+        add(Evidence("model", "URL model phishing probability", "medium", model_probability * 18))
 
     positive_offsets = 0.0
     if features.get("has_https"):

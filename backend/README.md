@@ -1,6 +1,6 @@
 # Backend
 
-FastAPI service for phishing trust scoring. The API combines URL feature extraction, safe live website inspection, and an optional trained model loaded from `backend/models/phishing_url_model.joblib`. If no model exists, it runs a clearly labelled fallback heuristic.
+FastAPI service for phishing trust scoring. The API combines URL feature extraction, a trained portable URL model, safe live website inspection, and domain intelligence. Production loads `backend/models/phishing_url_model.json`; if that file is missing, it can still load the legacy `backend/models/phishing_url_model.joblib`, then falls back to a clearly labelled heuristic.
 
 ## Run
 
@@ -15,10 +15,20 @@ uvicorn app.main:app --reload
 ## Train
 
 ```powershell
+python training/generate_seed_dataset.py
 python training/train_model.py --dataset C:\path\to\urls.csv
 ```
 
-The CSV must include `url` or `URL`, plus `label`, `Label`, or `status`.
+The CSV must include `url` or `URL`, plus `label`, `Label`, or `status`. The default generated seed dataset is pattern-focused and reproducible; replace it with a larger real-world URL dataset for stronger production accuracy. Training writes both a local `phishing_url_model.joblib` and a portable `phishing_url_model.json`. The JSON model is what the hosted API uses so production does not need scikit-learn.
+
+## Scoring
+
+The score is not a simple database lookup. The model estimates URL risk from extracted URL features, then the scoring engine combines that with live inspection and domain intelligence:
+
+- URL model probability from length, scheme, suspicious words, TLDs, entropy, brand impersonation, shorteners, punycode, encoded redirects, and similar URL features.
+- Live inspection for reachability, redirects, TLS, HTTP status, security headers, forms, password fields, external form submissions, scripts, iframes, and risky downloads.
+- Domain intelligence for DNS, nameservers, MX, SPF, DMARC, RDAP age, and brand similarity.
+- Positive offsets for strong trust signals like HTTPS, valid TLS, a reachable page, no password forms, DNS resolution, older registration, and DMARC.
 
 ## Inspection
 

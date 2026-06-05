@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 from typing import Dict, Tuple
 
@@ -9,6 +10,7 @@ from app.feature_extractor import FEATURE_NAMES
 
 BASE_DIR = Path(__file__).resolve().parents[1]
 MODELS_DIR = BASE_DIR / "models"
+MODEL_JSON_PATH = MODELS_DIR / "phishing_url_model.json"
 MODEL_PATH = MODELS_DIR / "phishing_url_model.joblib"
 FEATURE_NAMES_PATH = MODELS_DIR / "feature_names.json"
 
@@ -33,13 +35,20 @@ def confidence_label(probability: float) -> str:
 class URLModel:
     def __init__(self) -> None:
         self.model = None
+        self.json_model = None
         self.feature_names = FEATURE_NAMES
         self.model_loaded = False
         self.model_source = "fallback heuristic"
         self._load()
 
     def _load(self) -> None:
-        if MODEL_PATH.exists():
+        if MODEL_JSON_PATH.exists():
+            data = json.loads(MODEL_JSON_PATH.read_text(encoding="utf-8"))
+            self.json_model = data
+            self.feature_names = [str(name) for name in data.get("feature_names", FEATURE_NAMES)]
+            self.model_loaded = True
+            self.model_source = str(data.get("model_source", "URL logistic model"))
+        elif MODEL_PATH.exists():
             import joblib
 
             self.model = joblib.load(MODEL_PATH)
@@ -49,6 +58,10 @@ class URLModel:
             self.model_source = "ML model"
 
     def predict_probability(self, url: str, features: Dict[str, float]) -> Tuple[float, str]:
+        if self.json_model is not None:
+            probability = self._predict_json_model(features)
+            return max(0.0, min(1.0, probability)), self.model_source
+
         if self.model_loaded and self.model is not None:
             import numpy as np
 
@@ -60,6 +73,22 @@ class URLModel:
             return max(0.0, min(1.0, probability)), self.model_source
 
         return self._fallback_probability(features), self.model_source
+
+    def _predict_json_model(self, features: Dict[str, float]) -> float:
+        model_data = self.json_model or {}
+        means = model_data.get("mean", {})
+        scales = model_data.get("scale", {})
+        coefficients = model_data.get("coefficients", {})
+        logit = float(model_data.get("intercept", 0.0))
+        for name in self.feature_names:
+            scale = float(scales.get(name, 1.0)) or 1.0
+            centered = (float(features.get(name, 0.0)) - float(means.get(name, 0.0))) / scale
+            logit += centered * float(coefficients.get(name, 0.0))
+
+        if logit >= 0:
+            return 1.0 / (1.0 + math.exp(-logit))
+        exp_value = math.exp(logit)
+        return exp_value / (1.0 + exp_value)
 
     @staticmethod
     def _fallback_probability(features: Dict[str, float]) -> float:
