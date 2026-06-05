@@ -43,6 +43,11 @@ _analysis_cache: dict[str, tuple[float, AnalyzeResponse]] = {}
 _CACHE_SECONDS = 120
 _FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 _FRONTEND_INDEX = _FRONTEND_DIST / "index.html"
+_NO_STORE_HEADERS = {
+    "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+    "Pragma": "no-cache",
+    "Expires": "0",
+}
 
 if (_FRONTEND_DIST / "assets").exists():
     app.mount("/assets", StaticFiles(directory=_FRONTEND_DIST / "assets"), name="frontend-assets")
@@ -50,7 +55,7 @@ if (_FRONTEND_DIST / "assets").exists():
 @app.get("/", response_model=None)
 def root():
     if _FRONTEND_INDEX.exists():
-        return FileResponse(_FRONTEND_INDEX)
+        return _frontend_index_response()
     return {"status": "ok", "message": "Full service phishing detection backend is running."}
 
 
@@ -148,9 +153,13 @@ def frontend_fallback(full_path: str) -> FileResponse:
         return FileResponse(requested_file)
 
     if _FRONTEND_INDEX.exists():
-        return FileResponse(_FRONTEND_INDEX)
+        return _frontend_index_response()
 
     raise HTTPException(status_code=404, detail="Frontend build not found")
+
+
+def _frontend_index_response() -> FileResponse:
+    return FileResponse(_FRONTEND_INDEX, headers=_NO_STORE_HEADERS)
 
 
 def _summary(trust_score: int, checked: bool, reachable: bool) -> str:
