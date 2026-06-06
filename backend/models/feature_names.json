@@ -39,5 +39,16 @@
   "contains_url_in_query",
   "domain_entropy_score",
   "hostname_digit_ratio",
-  "brand_impersonation_domain"
+  "brand_impersonation_domain",
+  "max_label_length",
+  "average_label_length",
+  "has_long_label",
+  "has_many_subdomains",
+  "has_risky_file_extension",
+  "query_contains_email",
+  "path_contains_email",
+  "has_repeated_path_segments",
+  "decoded_url_length",
+  "decoded_contains_url",
+  "has_nonstandard_port"
 ]

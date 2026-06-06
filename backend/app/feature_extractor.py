@@ -4,7 +4,7 @@ import math
 import re
 from collections import Counter
 from typing import Dict, List
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 
 SUSPICIOUS_KEYWORDS: List[str] = [
@@ -39,6 +39,26 @@ URL_SHORTENERS = {
     "buff.ly",
     "cutt.ly",
     "rebrand.ly",
+}
+
+RISKY_FILE_EXTENSIONS = {
+    ".apk",
+    ".bat",
+    ".cmd",
+    ".com",
+    ".dll",
+    ".dmg",
+    ".exe",
+    ".hta",
+    ".iso",
+    ".jar",
+    ".js",
+    ".msi",
+    ".ps1",
+    ".scr",
+    ".vbs",
+    ".wsf",
+    ".zip",
 }
 
 SUSPICIOUS_TLDS = {
@@ -109,10 +129,10 @@ OFFICIAL_BRAND_DOMAINS = {
     "github": {"github.com"},
     "google": {"google.com"},
     "instagram": {"instagram.com"},
-    "microsoft": {"microsoft.com", "live.com", "office.com", "outlook.com"},
+    "microsoft": {"microsoft.com", "live.com", "office.com", "office365.com", "outlook.com", "microsoftonline.com"},
     "netflix": {"netflix.com"},
-    "office": {"office.com", "office365.com"},
-    "outlook": {"outlook.com", "live.com"},
+    "office": {"office.com", "office365.com", "microsoftonline.com"},
+    "outlook": {"outlook.com", "live.com", "microsoftonline.com"},
     "paypal": {"paypal.com"},
     "stripe": {"stripe.com"},
 }
@@ -159,6 +179,17 @@ FEATURE_NAMES = [
     "domain_entropy_score",
     "hostname_digit_ratio",
     "brand_impersonation_domain",
+    "max_label_length",
+    "average_label_length",
+    "has_long_label",
+    "has_many_subdomains",
+    "has_risky_file_extension",
+    "query_contains_email",
+    "path_contains_email",
+    "has_repeated_path_segments",
+    "decoded_url_length",
+    "decoded_contains_url",
+    "has_nonstandard_port",
 ]
 
 
@@ -191,6 +222,16 @@ def _has_repeated_chars(value: str) -> bool:
     return bool(re.search(r"(.)\1{3,}", value))
 
 
+def _has_repeated_path_segments(path: str) -> bool:
+    segments = [segment.lower() for segment in path.split("/") if segment]
+    return len(segments) != len(set(segments))
+
+
+def _has_risky_file_extension(path: str) -> bool:
+    lowered = path.lower()
+    return any(lowered.endswith(extension) for extension in RISKY_FILE_EXTENSIONS)
+
+
 def _registrable_domain(hostname: str) -> str:
     parts = [part for part in hostname.lower().strip(".").split(".") if part]
     if len(parts) < 2:
@@ -214,14 +255,21 @@ def extract_url_features(url: str) -> Dict[str, float]:
     path = parsed.path or ""
     query = parsed.query or ""
     url_lower = normalized.lower()
+    decoded_url = unquote(normalized)
+    decoded_payload = unquote(" ".join([path, query]))
+    decoded_lower = decoded_payload.lower()
     hostname_parts = [part for part in hostname.split(".") if part]
     tld = hostname_parts[-1] if hostname_parts else ""
+    labels = [part for part in hostname_parts if part]
     special_chars = re.findall(r"[^a-zA-Z0-9]", normalized)
     digits = re.findall(r"\d", normalized)
     keyword_hits = [keyword for keyword in SUSPICIOUS_KEYWORDS if keyword in url_lower]
-    brand_hits = [brand for brand in BRAND_KEYWORDS if brand in url_lower]
+    brand_hits = [brand for brand in BRAND_KEYWORDS if brand in hostname]
     subdomain_text = ".".join(hostname_parts[:-2]) if len(hostname_parts) > 2 else ""
     hostname_digits = re.findall(r"\d", hostname)
+    max_label_length = max((len(label) for label in labels), default=0)
+    average_label_length = round(sum(len(label) for label in labels) / max(len(labels), 1), 4)
+    email_pattern = r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}"
 
     features: Dict[str, float] = {
         "url_length": len(normalized),
@@ -265,6 +313,17 @@ def extract_url_features(url: str) -> Dict[str, float]:
         "domain_entropy_score": _entropy(hostname),
         "hostname_digit_ratio": round(len(hostname_digits) / max(len(hostname), 1), 4),
         "brand_impersonation_domain": int(_brand_impersonation(hostname, brand_hits)),
+        "max_label_length": max_label_length,
+        "average_label_length": average_label_length,
+        "has_long_label": int(max_label_length >= 24),
+        "has_many_subdomains": int(max(len(hostname_parts) - 2, 0) >= 3),
+        "has_risky_file_extension": int(_has_risky_file_extension(path)),
+        "query_contains_email": int(bool(re.search(email_pattern, query))),
+        "path_contains_email": int(bool(re.search(email_pattern, path))),
+        "has_repeated_path_segments": int(_has_repeated_path_segments(path)),
+        "decoded_url_length": len(decoded_url),
+        "decoded_contains_url": int(bool(re.search(r"https?://|https?%3a|www\.", decoded_lower))),
+        "has_nonstandard_port": int(parsed.port is not None and parsed.port not in {80, 443}),
     }
 
     return {name: features[name] for name in FEATURE_NAMES}

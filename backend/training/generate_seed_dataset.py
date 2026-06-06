@@ -2,7 +2,10 @@ from __future__ import annotations
 
 import csv
 import itertools
+import io
+import zipfile
 from pathlib import Path
+from urllib.request import Request, urlopen
 
 
 LEGITIMATE_DOMAINS = [
@@ -82,6 +85,10 @@ PHISHING_PATHS = [
 
 PHISHING_TLDS = ["xyz", "top", "click", "site", "live", "shop", "info", "world", "monster"]
 BRANDS = ["google", "microsoft", "paypal", "apple", "amazon", "netflix", "office", "outlook", "coinbase", "binance"]
+USER_AGENT = "LinkScopeModelTrainer/3.0"
+URLHAUS_ONLINE_CSV = "https://urlhaus.abuse.ch/downloads/csv_online/"
+PHISHING_DATABASE_ACTIVE = "https://raw.githubusercontent.com/mitchellkrogza/Phishing.Database/master/phishing-links-ACTIVE.txt"
+TRANCO_TOP_ZIP = "https://tranco-list.eu/top-1m.csv.zip"
 
 
 def generate_rows() -> list[tuple[str, str]]:
@@ -121,18 +128,93 @@ def generate_rows() -> list[tuple[str, str]]:
         scheme = "http" if index % 2 else "https"
         rows.append((f"{scheme}://{host}{path}", "phishing"))
 
+    rows.extend(_public_malicious_rows())
+    rows.extend(_public_legitimate_rows())
+    return rows
+
+
+def _fetch_text(url: str, timeout: int = 45) -> str:
+    request = Request(url, headers={"User-Agent": USER_AGENT})
+    with urlopen(request, timeout=timeout) as response:
+        return response.read().decode("utf-8", errors="replace")
+
+
+def _public_malicious_rows(max_rows: int = 12000) -> list[tuple[str, str]]:
+    rows: list[tuple[str, str]] = []
+
+    try:
+        text = _fetch_text(URLHAUS_ONLINE_CSV)
+        reader = csv.DictReader(line for line in text.splitlines() if line and not line.startswith("#"))
+        for row in reader:
+            url = (row.get("url") or "").strip()
+            if url:
+                rows.append((url, "phishing"))
+            if len(rows) >= max_rows // 2:
+                break
+    except Exception as exc:
+        print(f"Skipped URLhaus feed: {exc}")
+
+    try:
+        text = _fetch_text(PHISHING_DATABASE_ACTIVE)
+        for line in text.splitlines():
+            url = line.strip()
+            if url and not url.startswith("#"):
+                rows.append((url, "phishing"))
+            if len(rows) >= max_rows:
+                break
+    except Exception as exc:
+        print(f"Skipped Phishing.Database feed: {exc}")
+
+    return rows
+
+
+def _public_legitimate_rows(max_domains: int = 6000) -> list[tuple[str, str]]:
+    rows: list[tuple[str, str]] = []
+    try:
+        request = Request(TRANCO_TOP_ZIP, headers={"User-Agent": USER_AGENT})
+        with urlopen(request, timeout=60) as response:
+            data = response.read()
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            csv_name = next(name for name in archive.namelist() if name.endswith(".csv"))
+            with archive.open(csv_name) as file:
+                text = file.read().decode("utf-8", errors="replace")
+        for line in text.splitlines():
+            parts = line.split(",", 1)
+            if len(parts) != 2:
+                continue
+            domain = parts[1].strip().lower()
+            if not domain or "." not in domain:
+                continue
+            rows.append((f"https://{domain}", "legitimate"))
+            rows.append((f"https://www.{domain}", "legitimate"))
+            if len(rows) >= max_domains * 2:
+                break
+    except Exception as exc:
+        print(f"Skipped Tranco feed: {exc}")
     return rows
 
 
 def main() -> None:
     output = Path(__file__).resolve().parent / "data" / "urls.csv"
     output.parent.mkdir(parents=True, exist_ok=True)
-    rows = generate_rows()
+    rows = _dedupe(generate_rows())
     with output.open("w", newline="", encoding="utf-8") as file:
         writer = csv.writer(file)
         writer.writerow(["url", "label"])
         writer.writerows(rows)
     print(f"Wrote {len(rows)} rows to {output}")
+
+
+def _dedupe(rows: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    seen: set[str] = set()
+    deduped: list[tuple[str, str]] = []
+    for url, label in rows:
+        key = url.strip().lower()
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        deduped.append((url, label))
+    return deduped
 
 
 if __name__ == "__main__":

@@ -23,9 +23,9 @@ The CSV must include `url` or `URL`, plus `label`, `Label`, or `status`. The def
 
 ## Scoring
 
-The score is not a simple database lookup. The model estimates URL risk from extracted URL features, then the scoring engine combines that with live inspection and domain intelligence:
+The score is not a simple database lookup. The model estimates URL risk from extracted URL features, then the scoring engine combines that with live inspection and domain intelligence. The default training generator enriches the seed set with public URLhaus malicious URLs, the Phishing.Database active list, and Tranco popular domains when those feeds are reachable.
 
-- URL model probability from length, scheme, suspicious words, TLDs, entropy, brand impersonation, shorteners, punycode, encoded redirects, and similar URL features.
+- URL model probability from length, scheme, suspicious words, TLDs, entropy, brand impersonation, shorteners, punycode, encoded redirects, risky file extensions, email leakage in URLs, long domain labels, repeated path sections, unusual ports, and similar URL features.
 - Live inspection for reachability, redirects, TLS, HTTP status, security headers, forms, password fields, external form submissions, scripts, iframes, and risky downloads.
 - Domain intelligence for DNS, nameservers, MX, SPF, DMARC, RDAP age, and brand similarity.
 - Positive offsets for strong trust signals like HTTPS, valid TLS, a reachable page, no password forms, DNS resolution, older registration, and DMARC.

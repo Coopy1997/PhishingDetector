@@ -24,10 +24,10 @@ BRAND_DOMAINS = {
     "github": {"github.com"},
     "google": {"google.com"},
     "instagram": {"instagram.com"},
-    "microsoft": {"microsoft.com", "live.com", "office.com", "office365.com", "outlook.com"},
+    "microsoft": {"microsoft.com", "live.com", "office.com", "office365.com", "outlook.com", "microsoftonline.com"},
     "netflix": {"netflix.com"},
-    "office": {"office.com", "office365.com"},
-    "outlook": {"outlook.com", "live.com"},
+    "office": {"office.com", "office365.com", "microsoftonline.com"},
+    "outlook": {"outlook.com", "live.com", "microsoftonline.com"},
     "paypal": {"paypal.com"},
     "stripe": {"stripe.com"},
 }

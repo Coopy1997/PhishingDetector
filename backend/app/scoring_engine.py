@@ -48,11 +48,25 @@ def calculate_score(
     if features.get("brand_keyword_in_subdomain"):
         add(Evidence("url", "Brand appears in subdomain", "high", 12))
     if features.get("contains_url_in_query"):
-        add(Evidence("url", "Query contains another URL", "high", 12))
+        add(Evidence("url", "Query contains another URL", "high", 22))
+    if features.get("decoded_contains_url"):
+        add(Evidence("url", "Encoded URL hides another website", "high", 20))
     if features.get("contains_percent_encoding"):
         add(Evidence("url", "URL contains encoded characters", "medium", 6))
     if features.get("contains_punycode"):
         add(Evidence("url", "Punycode hostname detected", "high", 14))
+    if features.get("has_nonstandard_port"):
+        add(Evidence("url", "URL uses an unusual port", "medium", 7))
+    if features.get("has_many_subdomains"):
+        add(Evidence("url", "Many subdomains in address", "medium", 6))
+    if features.get("has_long_label"):
+        add(Evidence("url", "Very long domain label", "medium", 7))
+    if features.get("has_risky_file_extension"):
+        add(Evidence("url", "Link points to a risky file type", "critical", 25))
+    if features.get("query_contains_email") or features.get("path_contains_email"):
+        add(Evidence("url", "URL contains an email address", "medium", 8))
+    if features.get("has_repeated_path_segments"):
+        add(Evidence("url", "Repeated URL path sections", "low", 3))
     if features.get("path_depth", 0) >= 5:
         add(Evidence("url", "Deep URL path", "medium", 5))
     if features.get("entropy_score", 0) > 4.7:
@@ -110,7 +124,7 @@ def calculate_score(
     if model_source == "fallback heuristic":
         add(Evidence("model", "Heuristic model probability", "low", model_probability * 8))
     else:
-        add(Evidence("model", "URL model phishing probability", "medium", model_probability * 18))
+        add(Evidence("model", "URL model phishing probability", "medium", model_probability * 24))
 
     positive_offsets = 0.0
     if features.get("has_https"):

@@ -75,8 +75,16 @@ def train(dataset_path: Path) -> None:
         "coefficients": {name: float(value) for name, value in zip(FEATURE_NAMES, classifier.coef_[0])},
         "intercept": float(classifier.intercept_[0]),
         "training_rows": int(len(labels)),
+        "positive_rows": int(labels.sum()),
+        "negative_rows": int(len(labels) - labels.sum()),
         "selected_sklearn_model": best_name,
         "metrics": results,
+        "data_sources": [
+            "synthetic phishing and legitimate coverage",
+            "URLhaus online malicious URL CSV when reachable",
+            "Phishing.Database active phishing list when reachable",
+            "Tranco top domains when reachable",
+        ],
     }
     (models_dir / "phishing_url_model.json").write_text(json.dumps(model_payload, indent=2), encoding="utf-8")
 
