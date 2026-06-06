@@ -27,6 +27,19 @@ SUSPICIOUS_KEYWORDS: List[str] = [
     "reward",
     "free",
     "urgent",
+    "access",
+    "auth",
+    "authenticate",
+    "blocked",
+    "claim",
+    "limited",
+    "locked",
+    "mfa",
+    "recover",
+    "restore",
+    "suspended",
+    "unlock",
+    "validate",
 ]
 
 URL_SHORTENERS = {
@@ -39,6 +52,11 @@ URL_SHORTENERS = {
     "buff.ly",
     "cutt.ly",
     "rebrand.ly",
+    "shorturl.at",
+    "s.id",
+    "rb.gy",
+    "lnkd.in",
+    "trib.al",
 }
 
 RISKY_FILE_EXTENSIONS = {
@@ -53,6 +71,10 @@ RISKY_FILE_EXTENSIONS = {
     ".iso",
     ".jar",
     ".js",
+    ".lnk",
+    ".docm",
+    ".xlsm",
+    ".pptm",
     ".msi",
     ".ps1",
     ".scr",
@@ -190,6 +212,14 @@ FEATURE_NAMES = [
     "decoded_url_length",
     "decoded_contains_url",
     "has_nonstandard_port",
+    "is_official_brand_domain",
+    "suspicious_keyword_density",
+    "domain_hyphen_ratio",
+    "domain_digit_ratio",
+    "has_mixed_digit_letter_label",
+    "hostname_starts_with_www_dash",
+    "uses_free_hosting_pattern",
+    "brand_similarity_domain",
 ]
 
 
@@ -245,6 +275,68 @@ def _brand_impersonation(hostname: str, brand_hits: List[str]) -> bool:
         if domain not in OFFICIAL_BRAND_DOMAINS.get(brand, set()):
             return True
     return False
+
+
+def _brand_similarity(hostname: str) -> bool:
+    domain_label = _registrable_domain(hostname).split(".", 1)[0].replace("-", "")
+    if not domain_label:
+        return False
+    for brand, official_domains in OFFICIAL_BRAND_DOMAINS.items():
+        if _registrable_domain(hostname) in official_domains:
+            continue
+        official_labels = {domain.split(".", 1)[0].replace("-", "") for domain in official_domains}
+        if any(_levenshtein(domain_label, official_label) <= 1 for official_label in official_labels):
+            return True
+        if brand in domain_label and _registrable_domain(hostname) not in official_domains:
+            return True
+    return False
+
+
+def _levenshtein(a: str, b: str) -> int:
+    if a == b:
+        return 0
+    if not a:
+        return len(b)
+    if not b:
+        return len(a)
+    previous = list(range(len(b) + 1))
+    for index_a, char_a in enumerate(a, start=1):
+        current = [index_a]
+        for index_b, char_b in enumerate(b, start=1):
+            insert = current[index_b - 1] + 1
+            delete = previous[index_b] + 1
+            replace = previous[index_b - 1] + (char_a != char_b)
+            current.append(min(insert, delete, replace))
+        previous = current
+    return previous[-1]
+
+
+def _is_official_brand_domain(hostname: str, brand_hits: List[str]) -> bool:
+    domain = _registrable_domain(hostname)
+    return any(domain in OFFICIAL_BRAND_DOMAINS.get(brand, set()) for brand in brand_hits)
+
+
+def _has_mixed_digit_letter_label(labels: List[str]) -> bool:
+    for label in labels:
+        if re.search(r"[a-z]", label) and re.search(r"\d", label):
+            return True
+    return False
+
+
+def _uses_free_hosting_pattern(hostname: str) -> bool:
+    free_hosts = (
+        "000webhostapp.com",
+        "blogspot.com",
+        "firebaseapp.com",
+        "github.io",
+        "pages.dev",
+        "netlify.app",
+        "vercel.app",
+        "web.app",
+        "weebly.com",
+        "wixsite.com",
+    )
+    return hostname.endswith(free_hosts)
 
 
 def extract_url_features(url: str) -> Dict[str, float]:
@@ -324,6 +416,14 @@ def extract_url_features(url: str) -> Dict[str, float]:
         "decoded_url_length": len(decoded_url),
         "decoded_contains_url": int(bool(re.search(r"https?://|https?%3a|www\.", decoded_lower))),
         "has_nonstandard_port": int(parsed.port is not None and parsed.port not in {80, 443}),
+        "is_official_brand_domain": int(_is_official_brand_domain(hostname, brand_hits)),
+        "suspicious_keyword_density": round(len(keyword_hits) / max(len(hostname_parts) + len([part for part in path.split("/") if part]), 1), 4),
+        "domain_hyphen_ratio": round(hostname.count("-") / max(len(hostname), 1), 4),
+        "domain_digit_ratio": round(len(hostname_digits) / max(len(hostname), 1), 4),
+        "has_mixed_digit_letter_label": int(_has_mixed_digit_letter_label(labels)),
+        "hostname_starts_with_www_dash": int(hostname.startswith("www-")),
+        "uses_free_hosting_pattern": int(_uses_free_hosting_pattern(hostname)),
+        "brand_similarity_domain": int(_brand_similarity(hostname)),
     }
 
     return {name: features[name] for name in FEATURE_NAMES}

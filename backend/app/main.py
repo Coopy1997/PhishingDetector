@@ -199,6 +199,10 @@ def _static_risk_factors(features: dict[str, float]) -> list[str]:
         "query_contains_email": "email_in_query",
         "path_contains_email": "email_in_path",
         "has_repeated_path_segments": "repeated_path_segments",
+        "has_mixed_digit_letter_label": "mixed_digit_letter_label",
+        "hostname_starts_with_www_dash": "misleading_www_dash",
+        "uses_free_hosting_pattern": "free_hosting_pattern",
+        "brand_similarity_domain": "brand_similarity_domain",
         "contains_percent_encoding": "percent_encoding",
         "contains_punycode": "punycode_hostname",
     }

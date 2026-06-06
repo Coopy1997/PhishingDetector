@@ -50,5 +50,13 @@
   "has_repeated_path_segments",
   "decoded_url_length",
   "decoded_contains_url",
-  "has_nonstandard_port"
+  "has_nonstandard_port",
+  "is_official_brand_domain",
+  "suspicious_keyword_density",
+  "domain_hyphen_ratio",
+  "domain_digit_ratio",
+  "has_mixed_digit_letter_label",
+  "hostname_starts_with_www_dash",
+  "uses_free_hosting_pattern",
+  "brand_similarity_domain"
 ]

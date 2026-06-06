@@ -27,8 +27,9 @@ const examples = [
   { label: 'Risky example', url: 'http://login-verify-account-security.example.com/update?session=12345' },
 ]
 
-const checks = ['Website address', 'Secure connection', 'Can the site load?', 'Known warning words', 'Redirects', 'Forms', 'Domain records', 'Brand lookalikes']
-const trustPills = ['No account', 'Plain answer', 'Live check']
+const checks = ['Website address', 'Secure connection', 'Can the site load?', 'Warning words', 'Hidden redirects', 'Forms', 'Domain records', 'Brand lookalikes']
+const trustPills = ['No account', '60-signal model', 'Live check']
+const scanHighlights = ['Checking the link', 'Testing website safety', 'Reviewing domain records', 'Looking for brand tricks']
 
 type VerdictTone = 'safe' | 'caution' | 'danger'
 
@@ -132,6 +133,10 @@ function explainFinding(item: ScoreEvidence | string) {
   if (lower.includes('dns')) return 'The website address does not point to a normal public website right now.'
   if (lower.includes('brand')) return 'The address may be trying to look like a known company.'
   if (lower.includes('form')) return 'The page may ask for sensitive information.'
+  if (lower.includes('file')) return 'The link points to a file type that scammers often use.'
+  if (lower.includes('encoded') || lower.includes('another url') || lower.includes('hidden')) return 'The link may be hiding or passing you to another website.'
+  if (lower.includes('free hosting')) return 'The site uses free hosting with account-warning language.'
+  if (lower.includes('unusual port')) return 'The link uses an unusual technical connection.'
   return label
 }
 
@@ -246,7 +251,7 @@ export default function App() {
                 Is this website safe?
               </h1>
               <p className="mx-auto mt-3 max-w-xl text-base leading-7 text-slate-600 sm:mt-4 sm:text-lg sm:leading-8">
-                Paste a website link. We give you a simple score and plain advice.
+                Paste a website link. We give you a simple score, plain advice, and a quick safety report.
               </p>
               <div className="mx-auto mt-4 flex max-w-md flex-wrap justify-center gap-2">
                 {trustPills.map((pill) => (
@@ -318,6 +323,8 @@ export default function App() {
               </div>
             )}
 
+            {loading && <LoadingStatus />}
+
             <div className="mt-4 grid grid-cols-2 gap-2 sm:mt-5 sm:grid-cols-4" aria-label="Checks included">
               {checks.map((check) => (
                 <div key={check} className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white/80 px-2.5 py-2 text-center text-xs font-medium leading-5 text-slate-700 shadow-sm sm:px-3 sm:text-sm">
@@ -332,6 +339,28 @@ export default function App() {
 
       {result && <ResultModal result={result} onClose={() => setResult(null)} />}
     </main>
+  )
+}
+
+function LoadingStatus() {
+  return (
+    <div className="mt-4 rounded-2xl border border-slate-200 bg-white/90 p-3 shadow-lg shadow-slate-200/70" role="status" aria-live="polite">
+      <div className="flex items-center gap-3">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-slate-950 text-white">
+          <Loader2 className="animate-spin" size={19} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="text-sm font-semibold text-slate-950">Running the safety check</div>
+          <div className="mt-1 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+            {scanHighlights.map((item) => (
+              <span key={item} className="truncate rounded-full bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-600 ring-1 ring-slate-200">
+                {item}
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
   )
 }
 
@@ -449,6 +478,8 @@ function SimpleResult({ result }: { result: AnalyzeResponse }) {
           <p className="mt-2 text-sm font-semibold leading-6 sm:text-base sm:leading-7">{currentVerdict.action}</p>
         </div>
 
+        <ScoreMeter result={result} />
+
         <div className="mt-auto shrink-0 pt-3">
           <AdvancedDetails result={result} domain={domain} compact />
         </div>
@@ -483,6 +514,26 @@ function SimpleResult({ result }: { result: AnalyzeResponse }) {
           </ol>
         </div>
       </section>
+    </div>
+  )
+}
+
+function ScoreMeter({ result }: { result: AnalyzeResponse }) {
+  const currentVerdict = verdict(result.trust_score)
+  const classes = toneClasses(currentVerdict.tone)
+
+  return (
+    <div className="mt-3 shrink-0 rounded-[1rem] border border-white/70 bg-white/80 p-3 shadow-sm">
+      <div className="flex items-center justify-between gap-3 text-xs font-bold uppercase tracking-[0.12em] text-slate-500">
+        <span>Safety meter</span>
+        <span>{result.trust_score}/100</span>
+      </div>
+      <div className="mt-2 h-3 overflow-hidden rounded-full bg-slate-200">
+        <div
+          className="h-full rounded-full transition-all"
+          style={{ width: `${result.trust_score}%`, backgroundColor: classes.score }}
+        />
+      </div>
     </div>
   )
 }

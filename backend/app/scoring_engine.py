@@ -43,10 +43,16 @@ def calculate_score(
         add(Evidence("url", "Known URL shortener", "medium", 9))
     if features.get("has_suspicious_tld"):
         add(Evidence("url", "TLD is commonly abused", "medium", 8))
+    if features.get("uses_free_hosting_pattern") and features.get("has_suspicious_keyword"):
+        add(Evidence("url", "Free hosting used with account-warning language", "high", 12))
     if features.get("brand_impersonation_domain"):
         add(Evidence("url", "Major brand used outside official domain", "critical", 18))
+    if features.get("brand_similarity_domain"):
+        add(Evidence("domain", "Domain resembles a major brand", "critical", 36))
     if features.get("brand_keyword_in_subdomain"):
         add(Evidence("url", "Brand appears in subdomain", "high", 12))
+    if features.get("hostname_starts_with_www_dash"):
+        add(Evidence("url", "Hostname starts with misleading www-", "medium", 6))
     if features.get("contains_url_in_query"):
         add(Evidence("url", "Query contains another URL", "high", 22))
     if features.get("decoded_contains_url"):
@@ -67,12 +73,16 @@ def calculate_score(
         add(Evidence("url", "URL contains an email address", "medium", 8))
     if features.get("has_repeated_path_segments"):
         add(Evidence("url", "Repeated URL path sections", "low", 3))
+    if features.get("has_mixed_digit_letter_label") and features.get("domain_digit_ratio", 0) > 0.08:
+        add(Evidence("url", "Domain mixes letters and numbers", "medium", 5))
     if features.get("path_depth", 0) >= 5:
         add(Evidence("url", "Deep URL path", "medium", 5))
     if features.get("entropy_score", 0) > 4.7:
         add(Evidence("url", "High URL randomness", "medium", 6))
     if features.get("suspicious_keyword_count", 0) >= 2:
         add(Evidence("url", "Multiple suspicious keywords", "medium", min(12, features["suspicious_keyword_count"] * 4)))
+    if features.get("suspicious_keyword_density", 0) >= 0.45:
+        add(Evidence("url", "High concentration of warning words", "medium", 8))
 
     if inspection.blocked:
         add(Evidence("network", "Private/local target blocked", "critical", 25))
@@ -141,6 +151,8 @@ def calculate_score(
         positive_offsets += 6
     if domain.has_dmarc:
         positive_offsets += 3
+    if features.get("is_official_brand_domain"):
+        positive_offsets += 8
 
     category_scores: Dict[str, float] = {}
     for item in evidence:
