@@ -74,9 +74,10 @@ input:focus-visible {
   background-size: auto, 56px 56px, 56px 56px;
 }
 
+/* Fills the screen, and grows (so it scrolls) when the window is short. */
 .app-shell {
-  height: 100vh;
-  height: 100dvh;
+  min-height: 100vh;
+  min-height: 100dvh;
 }
 
 .score-ring {

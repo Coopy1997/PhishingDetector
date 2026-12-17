@@ -216,8 +216,8 @@ export default function App() {
   }
 
   return (
-    <main className="premium-shell app-shell overflow-hidden text-slate-950">
-      <div className="mx-auto flex h-full w-full max-w-7xl flex-col px-4 py-3 sm:px-5 sm:py-4 lg:px-8">
+    <main className="premium-shell app-shell overflow-x-hidden text-slate-950">
+      <div className="mx-auto flex min-h-[100dvh] w-full max-w-7xl flex-col px-4 py-3 sm:px-5 sm:py-4 lg:px-8">
         <header className="flex shrink-0 items-center justify-between gap-4 border-b border-slate-200/80 pb-3">
           <div className="flex items-center gap-3">
             <span className="grid h-11 w-11 place-items-center rounded-2xl bg-slate-950 text-white shadow-lg shadow-slate-300 sm:h-10 sm:w-10 sm:rounded-xl">
@@ -239,7 +239,7 @@ export default function App() {
           </div>
         </header>
 
-        <section className="grid min-h-0 flex-1 place-items-center py-4 sm:py-6 lg:py-8">
+        <section className="grid flex-1 place-items-center py-4 sm:py-6 lg:py-8">
           <div className="w-full max-w-3xl">
             <div className="mb-5 text-center sm:mb-6 lg:mb-7">
               <div className="mb-3 flex justify-center">
@@ -335,6 +335,10 @@ export default function App() {
             </div>
           </div>
         </section>
+        <footer className="shrink-0 pt-3 text-center text-xs text-slate-600">
+          Made by{' '}
+          <a href="https://slimedigital.tech/" target="_blank" rel="noopener" className="underline underline-offset-2 hover:text-slate-950">Slime Digital</a>
+        </footer>
       </div>
 
       {result && <ResultModal result={result} onClose={() => setResult(null)} />}
